@@ -5,7 +5,7 @@ LionRPA 的平台业务 workflow 仓库，独立于 RPA core 和业务消费方�
 > 本仓库只保留最小入口文档和代码。完整架构、API、测试、部署、运维和 ADR 统一放在：
 > `C:\doc-workspace\lionrpa\workflows\`
 >
-> 当前状态：`wechat/videos/publish` 已实现并通过本地 mock 平台 Chrome 测试；`wechat/videos/crawl` 等待实现；Linux 容器验证待完成。
+> 当前状态：`wechat/videos/publish` 已实现，并通过 Windows 与 Linux + Chrome stable 159 的 mock 平台测试；`wechat/videos/crawl` 等待实现。
 
 ## 模块
 
