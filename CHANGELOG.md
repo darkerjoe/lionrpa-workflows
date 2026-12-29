@@ -4,7 +4,9 @@
 
 - 文档统一迁出代码仓库，改由 `C:\doc-workspace\lionrpa\workflows\` 作为权威入口；
 - 删除空的 publish/crawl 动作占位目录，等真实 workflow 实现时再创建；
-- 明确 publish/crawl 只是首批 workflow，不是动作全集。
+- 明确 publish/crawl 只是首批 workflow，不是动作全集；
+- 实现 `wechat/videos/publish`（`wechat.videos.publish`）：从 wechat-channels 迁移，使用 RPA core + Web Channel；
+- 增加 dry-run、人工登录、输入校验和 mock 平台 Chrome 测试。
 
 ## 0.1.0 - 2026-12-30
 
