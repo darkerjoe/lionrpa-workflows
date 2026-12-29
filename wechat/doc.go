@@ -9,14 +9,9 @@
 // +----------------------------------------------------------------------
 // Package wechat is the platform module for WeChat automation workflows.
 //
-// Product and action packages live under this module:
-//
-//	wechat/videos/publish
-//	wechat/videos/crawl
-//	wechat/moments/publish
-//	wechat/moments/crawl
-//
-// Implementations are added after the RPA Web channel adapter and core runtime
-// are available. Product directories use videos/moments, not the RPA execution
-// channel name.
+// Product and workflow packages are added only when their real implementations
+// and tests exist. The current first workflows are publish and crawl for
+// videos; they are not a closed action taxonomy. Product directories use
+// videos/moments, not the RPA execution channel name. The authoritative layout
+// is kept in the project documentation at C:\doc-workspace\lionrpa\.
 package wechat
