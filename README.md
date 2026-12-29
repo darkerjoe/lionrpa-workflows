@@ -26,6 +26,16 @@ xiaohongshu/                   小红书平台 module
 - 工作流依赖 RPA core 的 workflow/channel SPI，不依赖 browser、桌面或移动适配器的内部类型；
 - 平台共享代码放在该平台自己的 `internal/` 下，不建跨平台 `common/utils`。
 
+## 文档
+
+- [ARCHITECTURE.md](ARCHITECTURE.md)
+- [api/README.md](api/README.md)
+- [docs/workflow-layout.md](docs/workflow-layout.md)
+- [docs/test-guide.md](docs/test-guide.md)
+- [docs/deployment.md](docs/deployment.md)
+- [docs/operations.md](docs/operations.md)
+- [ADR/0001-platform-workflow-layout.md](ADR/0001-platform-workflow-layout.md)
+
 ## 迁移计划
 
 ```text

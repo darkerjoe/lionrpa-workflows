@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Added architecture, API baseline, deployment, operations, test and workflow
+  layout documents.
+- Added ADR for platform module layout and naming.
+
 ## 0.1.0 - 2026-12-30
 
 - Initialized the LionRPA workflows repository.
