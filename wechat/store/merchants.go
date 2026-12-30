@@ -34,10 +34,11 @@ const merchantsInputSchema = `{
 
 var (
 	merchantScorePattern    = regexp.MustCompile(`店铺体验分\s*([\d.]+)`)
-	merchantSalesPattern    = regexp.MustCompile(`已售\s*([\d,]+)`)
+	merchantSalesPattern    = regexp.MustCompile(`已售\s*([\d,.]+\s*[万亿]?)`)
 	merchantDurationPattern = regexp.MustCompile(`开店时长\s*([^\n]+)`)
 	merchantGoodsPattern    = regexp.MustCompile(`共\s*([\d,]+)\s*条`)
 	merchantBrandPattern    = regexp.MustCompile(`品牌认证\s*([^\n]*)`)
+	merchantShopIDPattern   = regexp.MustCompile(`微信小店ID\s*([A-Za-z0-9_]+)`)
 )
 
 // MerchantsWorkflow reads the logged-in shop profile and goods count.
@@ -63,8 +64,8 @@ func (o MerchantsOptions) Validate() error {
 	if err := o.Common.Validate(); err != nil {
 		return err
 	}
-	if o.LoginURL == "" || o.HomeURL == "" || o.ProfileURL == "" || o.GoodsURL == "" || o.LoginCookie == "" ||
-		o.GoodsPageSize <= 0 || o.MaxGoodsPages <= 0 {
+	if o.LoginURL == "" || o.HomeURL == "" || o.ProfileURL == "" || o.BasicInfoURL == "" || o.GoodsURL == "" ||
+		o.LoginCookie == "" || o.GoodsPageSize <= 0 || o.MaxGoodsPages <= 0 || o.GoodsSettle <= 0 {
 		return errInvalidOptions("merchant options are incomplete")
 	}
 	return nil
@@ -74,7 +75,7 @@ func (o MerchantsOptions) Validate() error {
 func (w *MerchantsWorkflow) Name() string { return "wechat.merchants.crawl" }
 
 // Version returns the workflow version.
-func (w *MerchantsWorkflow) Version() string { return "0.3.0" }
+func (w *MerchantsWorkflow) Version() string { return "0.4.0" }
 
 // Description explains the workflow.
 func (w *MerchantsWorkflow) Description() string {
@@ -131,6 +132,7 @@ func (w *MerchantsWorkflow) Run(ctx context.Context, env rpaflow.Environment, ra
 	fragments := []Fragment{
 		w.captureHome(ctx, page),
 		w.captureProfile(ctx, page),
+		w.captureBasicInfo(ctx, page),
 		w.captureGoods(ctx, page),
 	}
 	record := map[string]any{}
@@ -147,7 +149,7 @@ func (w *MerchantsWorkflow) Run(ctx context.Context, env rpaflow.Environment, ra
 		"merchants",
 		input.AccountID,
 		w.options.ProfileURL,
-		[]string{w.options.HomeURL, w.options.ProfileURL, w.options.GoodsURL},
+		[]string{w.options.HomeURL, w.options.ProfileURL, w.options.BasicInfoURL, w.options.GoodsURL},
 		len(fragments),
 		[]map[string]any{record},
 	)
@@ -268,6 +270,48 @@ func (w *MerchantsWorkflow) captureProfile(ctx context.Context, page *platform.P
 	return fragment
 }
 
+func (w *MerchantsWorkflow) captureBasicInfo(ctx context.Context, page *platform.Page) Fragment {
+	fragment := Fragment{
+		Name:       "basic_info",
+		SourceURL:  w.options.BasicInfoURL,
+		CapturedAt: time.Now().UTC(),
+		Status:     PageStatusFailed,
+		Fields:     map[string]any{},
+	}
+	if err := page.Navigate(ctx, w.options.BasicInfoURL); err != nil {
+		fragment.Error = err.Error()
+		return fragment
+	}
+	fragment.SourceURL = page.URL(ctx)
+	text, err := waitForShadowText(ctx, page, w.options.Common.ShadowHost, "微信小店ID", w.options.Common)
+	if err != nil {
+		fragment.Error = err.Error()
+		return fragment
+	}
+	fragment.Status = PageStatusOK
+	if match := merchantShopIDPattern.FindStringSubmatch(text); len(match) == 2 {
+		fragment.Fields["uid"] = strings.TrimSpace(match[1])
+	} else {
+		fragment.Missing = append(fragment.Missing, "uid")
+	}
+	rawLogo, err := page.Eval(ctx, fmt.Sprintf(`(() => {
+		const host = document.querySelector(%q);
+		const root = host && host.shadowRoot;
+		const img = root && root.querySelector('img.meta_pic');
+		return img ? (img.src || '') : '';
+	})()`, w.options.Common.ShadowHost))
+	if err != nil {
+		fragment.Missing = append(fragment.Missing, "logo")
+		return fragment
+	}
+	if logo, _ := rawLogo.(string); strings.TrimSpace(logo) != "" {
+		fragment.Fields["logo"] = strings.TrimSpace(logo)
+	} else {
+		fragment.Missing = append(fragment.Missing, "logo")
+	}
+	return fragment
+}
+
 type goodsPageInfo struct {
 	Count       string `json:"count"`
 	PerPage     string `json:"perPage"`
@@ -299,6 +343,7 @@ func (w *MerchantsWorkflow) captureGoods(ctx context.Context, page *platform.Pag
 		return fragment
 	}
 	var goodsText string
+	goodsReadyStarted := time.Now()
 	if err := waitFor(ctx, w.options.Common.UITimeout, w.options.Common.PollInterval, func() (bool, error) {
 		text, err := shadowBodyText(ctx, page, w.options.Common.ShadowHost)
 		if err != nil {
@@ -306,8 +351,10 @@ func (w *MerchantsWorkflow) captureGoods(ctx context.Context, page *platform.Pag
 		}
 		goodsText = text
 		if match := merchantGoodsPattern.FindStringSubmatch(text); len(match) == 2 {
-			if count, ok := parseCount(match[1]); ok && (count > 0 || strings.Contains(text, "暂无数据")) {
-				return true, nil
+			if count, ok := parseCount(match[1]); ok {
+				if count > 0 || time.Since(goodsReadyStarted) >= w.options.GoodsSettle {
+					return true, nil
+				}
 			}
 		}
 		return false, nil
@@ -550,7 +597,7 @@ func clickGoodsNextPage(ctx context.Context, page *platform.Page, shadowHost str
 }
 
 func merchantCompleteness(fragments []Fragment) Completeness {
-	required := []string{"home", "shop_profile", "goods_list"}
+	required := []string{"home", "shop_profile", "basic_info", "goods_list"}
 	succeeded := make([]string, 0, len(required))
 	missing := make([]string, 0, len(required))
 	byName := make(map[string]Fragment, len(fragments))

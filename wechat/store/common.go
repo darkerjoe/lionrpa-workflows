@@ -297,6 +297,18 @@ func parseNumber(value string) (float64, bool) {
 	value = strings.TrimPrefix(value, "¥")
 	value = strings.ReplaceAll(value, ",", "")
 	value = strings.TrimSuffix(value, "%")
+	value = strings.TrimSuffix(value, "+")
+	value = strings.TrimSpace(value)
+	multiplier := 1.0
+	switch {
+	case strings.HasSuffix(value, "万"):
+		multiplier = 10000
+		value = strings.TrimSuffix(value, "万")
+	case strings.HasSuffix(value, "亿"):
+		multiplier = 100000000
+		value = strings.TrimSuffix(value, "亿")
+	}
+	value = strings.TrimSpace(value)
 	if value == "" || value == "-" || value == "--" {
 		return 0, false
 	}
@@ -304,7 +316,7 @@ func parseNumber(value string) (float64, bool) {
 	if err != nil || math.IsNaN(parsed) || math.IsInf(parsed, 0) {
 		return 0, false
 	}
-	return parsed, true
+	return parsed * multiplier, true
 }
 
 func parseCount(value string) (int, bool) {

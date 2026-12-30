@@ -40,6 +40,8 @@ const (
 	DefaultMerchantsHomeURL = "https://store.weixin.qq.com/shop/home"
 	// DefaultMerchantsProfileURL is the shop profile page.
 	DefaultMerchantsProfileURL = "https://store.weixin.qq.com/shop/setting/profile"
+	// DefaultMerchantsBasicInfoURL is the shop basic-info page with the shop ID.
+	DefaultMerchantsBasicInfoURL = "https://store.weixin.qq.com/shop/setting/home"
 	// DefaultMerchantsGoodsURL is the shop goods-list page.
 	DefaultMerchantsGoodsURL = "https://store.weixin.qq.com/shop/goods/list"
 	// DefaultAgencyLoginCookie is set by the alliance-agency login.
@@ -132,10 +134,12 @@ type MerchantsOptions struct {
 	LoginURL      string
 	HomeURL       string
 	ProfileURL    string
+	BasicInfoURL  string
 	GoodsURL      string
 	LoginCookie   string
 	GoodsPageSize int
 	MaxGoodsPages int
+	GoodsSettle   time.Duration
 }
 
 // DefaultMerchantsOptions returns defaults for the merchant workflow.
@@ -145,9 +149,11 @@ func DefaultMerchantsOptions() MerchantsOptions {
 		LoginURL:      DefaultMerchantsLoginURL,
 		HomeURL:       DefaultMerchantsHomeURL,
 		ProfileURL:    DefaultMerchantsProfileURL,
+		BasicInfoURL:  DefaultMerchantsBasicInfoURL,
 		GoodsURL:      DefaultMerchantsGoodsURL,
 		LoginCookie:   DefaultMerchantLoginCookie,
 		GoodsPageSize: 50,
 		MaxGoodsPages: 100,
+		GoodsSettle:   5 * time.Second,
 	}
 }

@@ -93,6 +93,15 @@ func TestParseLeaderMetrics(t *testing.T) {
 	}
 }
 
+func TestParseNumberUnits(t *testing.T) {
+	if value, ok := parseNumber("10.3万"); !ok || value != 103000 {
+		t.Fatalf("parseNumber(10.3万) = %v, %v", value, ok)
+	}
+	if value, ok := parseCount("3万+"); !ok || value != 30000 {
+		t.Fatalf("parseCount(3万+) = %v, %v", value, ok)
+	}
+}
+
 func TestParseDurationDays(t *testing.T) {
 	if days, ok := parseDurationDays("134天"); !ok || days != 134 {
 		t.Fatalf("parseDurationDays(134天) = %d, %v", days, ok)
@@ -106,12 +115,13 @@ func TestMerchantCompletenessPartial(t *testing.T) {
 	completeness := merchantCompleteness([]Fragment{
 		{Name: "home", Status: "ok"},
 		{Name: "shop_profile", Status: "failed", Error: "timeout"},
+		{Name: "basic_info", Status: "ok"},
 		{Name: "goods_list", Status: "ok"},
 	})
 	if completeness.Complete || len(completeness.Missing) != 1 || completeness.Missing[0] != "shop_profile" {
 		t.Fatalf("completeness = %#v", completeness)
 	}
-	if len(completeness.Succeeded) != 2 {
+	if len(completeness.Succeeded) != 3 {
 		t.Fatalf("succeeded = %#v", completeness.Succeeded)
 	}
 }
@@ -193,10 +203,12 @@ func TestStoreWorkflowsWithMockPages(t *testing.T) {
 		LoginURL:      server.URL + "/shop/login",
 		HomeURL:       server.URL + "/shop/home",
 		ProfileURL:    server.URL + "/shop/setting/profile",
+		BasicInfoURL:  server.URL + "/shop/setting/home",
 		GoodsURL:      server.URL + "/shop/goods/list",
 		LoginCookie:   "biz_magic",
 		GoodsPageSize: 50,
 		MaxGoodsPages: 100,
+		GoodsSettle:   100 * time.Millisecond,
 	})
 	if err != nil {
 		t.Fatalf("NewMerchantsWithOptions: %v", err)
@@ -260,7 +272,7 @@ func TestStoreWorkflowsWithMockPages(t *testing.T) {
 	if err := json.Unmarshal(run(merchants.Name(), merchant.ID, map[string]string{"account_id": merchant.ID}), &merchantOutput); err != nil {
 		t.Fatalf("decode merchant output: %v", err)
 	}
-	if merchantOutput.CaptureID == "" || merchantOutput.WorkflowVersion != "0.3.0" || len(merchantOutput.Fragments) != 3 ||
+	if merchantOutput.CaptureID == "" || merchantOutput.WorkflowVersion != "0.4.0" || len(merchantOutput.Fragments) != 4 ||
 		merchantOutput.Completeness == nil || !merchantOutput.Completeness.Complete {
 		t.Fatalf("merchant metadata = %q %q fragments=%d completeness=%#v", merchantOutput.CaptureID, merchantOutput.WorkflowVersion, len(merchantOutput.Fragments), merchantOutput.Completeness)
 	}
@@ -271,7 +283,8 @@ func TestStoreWorkflowsWithMockPages(t *testing.T) {
 	if merchantRecord["title"] != "测试商家" || merchantRecord["experienceScore"] != "4.66" ||
 		merchantRecord["salesVolume"] != 366.0 || merchantRecord["durationText"] != "新店开张" ||
 		merchantRecord["isBrand"] != 0.0 || merchantRecord["productCount"] != 2.0 ||
-		merchantRecord["singleSalesVolume"] != 100.0 || merchantRecord["singleEvaluation"] != 5.0 {
+		merchantRecord["singleSalesVolume"] != 100.0 || merchantRecord["singleEvaluation"] != 5.0 ||
+		merchantRecord["uid"] != "wx_test_shop" || merchantRecord["logo"] != "https://example.test/logo.png" {
 		t.Fatalf("merchant record = %#v", merchantRecord)
 	}
 }
@@ -363,6 +376,10 @@ navs.forEach((li) => li.addEventListener('click', () => {
 <div>已售</div><div>366</div>
 <div>开店时长</div><div>新店开张</div>
 <div>品牌认证</div><div>去申请品牌</div><div>去认证</div>`
+		writeStorePage(w, "biz_magic", `<div class="shop-info-popover"><div class="max-two-line">测试商家</div></div>`, body, "")
+	})
+	mux.HandleFunc("/shop/setting/home", func(w http.ResponseWriter, _ *http.Request) {
+		body := `<div>基础信息</div><div>账号信息</div><div>微信小店ID</div><div>wx_test_shop</div><img class="meta_pic" src="https://example.test/logo.png">`
 		writeStorePage(w, "biz_magic", `<div class="shop-info-popover"><div class="max-two-line">测试商家</div></div>`, body, "")
 	})
 	mux.HandleFunc("/shop/goods/list", func(w http.ResponseWriter, _ *http.Request) {

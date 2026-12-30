@@ -137,13 +137,15 @@ type StoreLeaderProductsConfig struct {
 
 // StoreMerchantsConfig configures wechat.merchants.crawl.
 type StoreMerchantsConfig struct {
-	LoginURL      string `json:"login_url"`
-	HomeURL       string `json:"home_url"`
-	ProfileURL    string `json:"profile_url"`
-	GoodsURL      string `json:"goods_url"`
-	LoginCookie   string `json:"login_cookie"`
-	GoodsPageSize int    `json:"goods_page_size"`
-	MaxGoodsPages int    `json:"max_goods_pages"`
+	LoginURL      string              `json:"login_url"`
+	HomeURL       string              `json:"home_url"`
+	ProfileURL    string              `json:"profile_url"`
+	BasicInfoURL  string              `json:"basic_info_url"`
+	GoodsURL      string              `json:"goods_url"`
+	LoginCookie   string              `json:"login_cookie"`
+	GoodsPageSize int                 `json:"goods_page_size"`
+	MaxGoodsPages int                 `json:"max_goods_pages"`
+	GoodsSettle   coreconfig.Duration `json:"goods_settle"`
 }
 
 // Default returns the effective default configuration.
@@ -245,10 +247,12 @@ func Default() File {
 				LoginURL:      merchantDefaults.LoginURL,
 				HomeURL:       merchantDefaults.HomeURL,
 				ProfileURL:    merchantDefaults.ProfileURL,
+				BasicInfoURL:  merchantDefaults.BasicInfoURL,
 				GoodsURL:      merchantDefaults.GoodsURL,
 				LoginCookie:   merchantDefaults.LoginCookie,
 				GoodsPageSize: merchantDefaults.GoodsPageSize,
 				MaxGoodsPages: merchantDefaults.MaxGoodsPages,
+				GoodsSettle:   coreconfig.Duration(merchantDefaults.GoodsSettle),
 			},
 		},
 	}
@@ -446,10 +450,12 @@ func (c StoreConfig) MerchantsOptions() store.MerchantsOptions {
 		LoginURL:      c.Merchants.LoginURL,
 		HomeURL:       c.Merchants.HomeURL,
 		ProfileURL:    c.Merchants.ProfileURL,
+		BasicInfoURL:  c.Merchants.BasicInfoURL,
 		GoodsURL:      c.Merchants.GoodsURL,
 		LoginCookie:   c.Merchants.LoginCookie,
 		GoodsPageSize: c.Merchants.GoodsPageSize,
 		MaxGoodsPages: c.Merchants.MaxGoodsPages,
+		GoodsSettle:   c.Merchants.GoodsSettle.Std(),
 	}
 }
 
