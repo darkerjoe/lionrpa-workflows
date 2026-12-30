@@ -65,7 +65,7 @@ func (o LeaderProductsOptions) Validate() error {
 func (w *LeaderProductsWorkflow) Name() string { return "wechat.leader_products.crawl" }
 
 // Version returns the workflow version.
-func (w *LeaderProductsWorkflow) Version() string { return "0.2.0" }
+func (w *LeaderProductsWorkflow) Version() string { return "0.2.1" }
 
 // Description explains the workflow.
 func (w *LeaderProductsWorkflow) Description() string {
@@ -137,6 +137,7 @@ func (w *LeaderProductsWorkflow) Run(ctx context.Context, env rpaflow.Environmen
 	if err := selectShadowTab(ctx, page, w.options.Common.ShadowHost, w.options.SupplyTabLabel, w.options.Common); err != nil {
 		return failed(err)
 	}
+	identity, _ := readAgencyIdentity(ctx, page)
 
 	items := make([]leaderProductAPIItem, 0)
 	pageContext := ""
@@ -170,6 +171,9 @@ func (w *LeaderProductsWorkflow) Run(ctx context.Context, env rpaflow.Environmen
 	seen := make(map[string]bool, len(items))
 	for _, item := range items {
 		record := mapLeaderProduct(item)
+		if identity.UID != "" {
+			record["leaderId"] = identity.UID
+		}
 		uid, _ := record["uid"].(string)
 		if uid != "" {
 			if seen[uid] {

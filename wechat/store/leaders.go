@@ -64,7 +64,7 @@ func (o LeadersOptions) Validate() error {
 func (w *LeadersWorkflow) Name() string { return "wechat.leaders.crawl" }
 
 // Version returns the workflow version.
-func (w *LeadersWorkflow) Version() string { return "0.1.1" }
+func (w *LeadersWorkflow) Version() string { return "0.1.2" }
 
 // Description explains the workflow.
 func (w *LeadersWorkflow) Description() string {
@@ -139,6 +139,14 @@ func (w *LeadersWorkflow) Run(ctx context.Context, env rpaflow.Environment, raw 
 	}
 	if title := pageTitle(ctx, page); title != "" {
 		record["title"] = title
+	}
+	if identity, identityErr := readAgencyIdentity(ctx, page); identityErr == nil {
+		if identity.UID != "" {
+			record["uid"] = identity.UID
+		}
+		if identity.Title != "" {
+			record["title"] = identity.Title
+		}
 	}
 	periodStart, periodEnd := parsePeriodRange(text)
 	envelope := newEnvelope("leaders", input.AccountID, w.options.DataURL, nil, 1, []map[string]any{record})

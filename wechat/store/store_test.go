@@ -259,13 +259,14 @@ func TestStoreWorkflowsWithMockPages(t *testing.T) {
 	if err := json.Unmarshal(run(leaders.Name(), leader.ID, map[string]string{"account_id": leader.ID}), &leaderOutput); err != nil {
 		t.Fatalf("decode leader output: %v", err)
 	}
-	if leaderOutput.CaptureID == "" || leaderOutput.WorkflowVersion != "0.1.1" || leaderOutput.SchemaVersion != "v0.2" {
+	if leaderOutput.CaptureID == "" || leaderOutput.WorkflowVersion != "0.1.2" || leaderOutput.SchemaVersion != "v0.2" {
 		t.Fatalf("leader metadata = %q %q %q", leaderOutput.CaptureID, leaderOutput.WorkflowVersion, leaderOutput.SchemaVersion)
 	}
 	if leaderOutput.Period != "近30天" || leaderOutput.PeriodStart != "2026-11-30" || leaderOutput.PeriodEnd != "2026-12-29" {
 		t.Fatalf("leader period = %q %q..%q", leaderOutput.Period, leaderOutput.PeriodStart, leaderOutput.PeriodEnd)
 	}
 	if len(leaderOutput.Records) != 1 || leaderOutput.Records[0]["title"] != "测试团长" ||
+		leaderOutput.Records[0]["uid"] != "wx_test_agency" ||
 		leaderOutput.Records[0]["dsGMV"] != 100.5 || leaderOutput.Records[0]["dsSales"] != 3.0 {
 		t.Fatalf("leader records = %#v", leaderOutput.Records)
 	}
@@ -274,7 +275,7 @@ func TestStoreWorkflowsWithMockPages(t *testing.T) {
 	if err := json.Unmarshal(run(products.Name(), leader.ID, map[string]any{"account_id": leader.ID, "max_items": 1}), &productOutput); err != nil {
 		t.Fatalf("decode product output: %v", err)
 	}
-	if productOutput.CaptureID == "" || productOutput.WorkflowVersion != "0.2.0" {
+	if productOutput.CaptureID == "" || productOutput.WorkflowVersion != "0.2.1" {
 		t.Fatalf("product metadata = %q %q", productOutput.CaptureID, productOutput.WorkflowVersion)
 	}
 	if productOutput.VisibleCount != 2 || productOutput.TotalCount != 2 || !productOutput.Truncated || len(productOutput.Records) != 1 {
@@ -283,7 +284,8 @@ func TestStoreWorkflowsWithMockPages(t *testing.T) {
 	first := productOutput.Records[0]
 	if first["uid"] != "10000000000001" || first["title"] != "测试商品A" || first["commissionRate"] != "50%" ||
 		first["commissionType"] != "2" || first["monthlySales"] != "252" || first["price"] != 9.9 ||
-		first["merchantId"] != "wx_test_shop" || first["promotions"] != 16.0 ||
+		first["merchantId"] != "wx_test_shop" || first["leaderId"] != "wx_test_agency" ||
+		first["promotions"] != 16.0 ||
 		first["serviceFeeRate"] != "55%" || first["estimatedServiceFee"] != 5.44 {
 		t.Fatalf("first product = %#v", first)
 	}
@@ -336,7 +338,8 @@ func newStoreMockServer(t *testing.T) *httptest.Server {
 <div>动销订单数</div><div>12</div><div>环比</div><div>0.00%</div>
 <div>预估服务费</div><div>￥20.25</div><div>环比</div><div>1.00%</div>
 <div>出单商品</div>`
-		script := `const navs = [...root.querySelectorAll('.weui-desktop-tab__nav')];
+		script := `window.__INITIAL_STATE__ = {accountInfo: {nickName: '测试团长'}, userInfo: {appid: 'wx_test_agency'}};
+const navs = [...root.querySelectorAll('.weui-desktop-tab__nav')];
 navs.forEach((li) => li.addEventListener('click', () => {
   navs.forEach((x) => x.classList.remove('weui-desktop-tab__nav_current'));
   li.classList.add('weui-desktop-tab__nav_current');
@@ -402,7 +405,7 @@ navs.forEach((li) => li.addEventListener('click', () => {
   <td>7</td>
 </tr>
 </tbody></table>`
-		writeStorePage(w, "mcn_magic", "", body, "")
+		writeStorePage(w, "mcn_magic", "", body, `window.__INITIAL_STATE__ = {accountInfo: {nickName: '测试团长'}, userInfo: {appid: 'wx_test_agency'}};`)
 	})
 	mux.HandleFunc("/shop/login", func(w http.ResponseWriter, _ *http.Request) {
 		writeStorePage(w, "biz_magic", "", `<h1>登录</h1>`, "")

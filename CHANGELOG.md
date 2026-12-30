@@ -1,5 +1,15 @@
 # 变更记录
 
+## 0.24.0 - 2026-12-31
+
+- `wechat.leaders.crawl` 升级为 `0.1.2`：
+  - 从机构页面状态读取 `userInfo.appid` 与 `accountInfo.nickName`；
+  - 填充团长 `uid`，标题优先使用机构名称；
+- `wechat.leader_products.crawl` 升级为 `0.2.1`：
+  - 使用当前机构 appid 填充每条商品的 `leaderId`；
+- 真实账号验证：团长 `uid=wx48b1226cee7d64cb`、`title=子芳优选`；商品 157 条均带 `leaderId=wx48b1226cee7d64cb`；
+- 团长 `authStatus` 仍未在机构页面取得，继续保持缺失。
+
 ## 0.23.0 - 2026-12-31
 
 - `wechat.leader_products.crawl` 升级为 `0.2.0`：

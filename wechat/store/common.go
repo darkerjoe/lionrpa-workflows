@@ -163,6 +163,18 @@ func persistStoreCookies(page *platform.Page, common CommonOptions) {
 	_ = page.PersistCookies(ctx, nil, common.CookiePersistTTL)
 }
 
+type agencyIdentity struct {
+	UID   string `json:"uid"`
+	Title string `json:"title"`
+}
+
+func readAgencyIdentity(ctx context.Context, page *platform.Page) (agencyIdentity, error) {
+	return decodeEval[agencyIdentity](ctx, page, `(() => ({
+		uid: window.__INITIAL_STATE__?.userInfo?.appid || '',
+		title: window.__INITIAL_STATE__?.accountInfo?.nickName || ''
+	}))()`)
+}
+
 func waitFor(ctx context.Context, timeout, interval time.Duration, check func() (bool, error)) error {
 	if interval <= 0 {
 		interval = 500 * time.Millisecond
