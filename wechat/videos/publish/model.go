@@ -24,11 +24,14 @@ type Input struct {
 
 // Output describes one publish attempt.
 type Output struct {
-	Published bool     `json:"published"`
-	DryRun    bool     `json:"dry_run"`
-	FinalURL  string   `json:"final_url"`
-	Title     string   `json:"title"`
-	Topics    []string `json:"topics,omitempty"`
+	Published         bool     `json:"published"`
+	DryRun            bool     `json:"dry_run"`
+	FinalURL          string   `json:"final_url"`
+	Title             string   `json:"title"`
+	Topics            []string `json:"topics,omitempty"`
+	PlatformVideoID   string   `json:"platform_video_id,omitempty"`
+	VideoURL          string   `json:"video_url,omitempty"`
+	BackfillConfirmed bool     `json:"backfill_confirmed"`
 }
 
 var inputSchema = json.RawMessage(`{

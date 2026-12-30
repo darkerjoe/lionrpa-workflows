@@ -136,9 +136,25 @@ func (w *CrawlWorkflow) Run(
 	if err := page.Navigate(ctx, w.contentURL); err != nil {
 		return failed(fmt.Errorf("open content list: %w", err))
 	}
-	items, err := w.extract(ctx, page)
+	internalItems, err := platform.ListVideos(ctx, page, platform.ListOptions{
+		ShadowHost:    w.shadowHost,
+		ItemSelector:  w.itemSelector,
+		TitleSelector: w.titleSelector,
+	})
 	if err != nil {
 		return failed(err)
+	}
+	items := make([]Video, 0, len(internalItems))
+	for _, item := range internalItems {
+		items = append(items, Video{
+			PlatformID:  item.PlatformID,
+			Title:       item.Title,
+			Status:      item.Status,
+			PublishedAt: item.PublishedAt,
+			URL:         item.URL,
+			CoverURL:    item.CoverURL,
+			Metrics:     item.Metrics,
+		})
 	}
 
 	visibleCount := len(items)
@@ -183,45 +199,6 @@ func (w *CrawlWorkflow) isContentReady(ctx context.Context, page *platform.Page)
 	}
 	ready, ok := raw.(bool)
 	return ok && ready
-}
-
-func (w *CrawlWorkflow) extract(ctx context.Context, page *platform.Page) ([]Video, error) {
-	script := fmt.Sprintf(`(() => {
-		const host = document.querySelector(%q);
-		const root = host && host.shadowRoot ? host.shadowRoot : document;
-		return [...root.querySelectorAll(%q)].map((el) => {
-			const titleEl = el.querySelector(%q);
-			const linkEl = el.querySelector('a');
-			const imageEl = el.querySelector('img');
-			const metrics = {};
-			for (const m of el.querySelectorAll('[data-metric]')) {
-				const name = m.getAttribute('data-metric');
-				if (name) metrics[name] = m.getAttribute('data-value') || (m.textContent || '').trim();
-			}
-			return {
-				platform_id: el.getAttribute('data-video-id') || '',
-				title: titleEl ? (titleEl.innerText || titleEl.textContent || '').trim() : '',
-				status: el.getAttribute('data-status') || '',
-				published_at: el.getAttribute('data-published-at') || '',
-				url: linkEl ? linkEl.href : '',
-				cover_url: imageEl ? imageEl.src : '',
-				metrics: metrics
-			};
-		});
-	})()`, w.shadowHost, w.itemSelector, w.titleSelector)
-	raw, err := page.Eval(ctx, script)
-	if err != nil {
-		return nil, fmt.Errorf("read content list: %w", err)
-	}
-	encoded, err := json.Marshal(raw)
-	if err != nil {
-		return nil, fmt.Errorf("encode content list: %w", err)
-	}
-	var items []Video
-	if err := json.Unmarshal(encoded, &items); err != nil {
-		return nil, fmt.Errorf("decode content list: %w", err)
-	}
-	return items, nil
 }
 
 func failed(err error) (rpaflow.Result, error) {

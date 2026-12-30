@@ -9,7 +9,9 @@
 - 增加 dry-run、人工登录、输入校验和 mock 平台 Chrome 测试；
 - 抽取 `wechat/internal/platform`，共享页面动作、登录、Shadow Region；
 - 实现只读首版 `wechat/videos/crawl`（`wechat.videos.crawl`）：列表读取、max_items、match_title 回填匹配；
-- 增加 crawl 的 Windows/Linux + Chrome mock 平台测试。
+- 增加 crawl 的 Windows/Linux + Chrome mock 平台测试；
+- publish 发布后自动读取列表并按标题回填平台视频 ID/链接，输出 `backfill_confirmed`；
+- 抽取共享列表读取逻辑到 `wechat/internal/platform`。
 
 ## 0.1.0 - 2026-12-30
 

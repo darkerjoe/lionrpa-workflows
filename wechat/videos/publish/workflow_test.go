@@ -153,6 +153,12 @@ func TestPublishWorkflowPublishesToMockPlatform(t *testing.T) {
 	if output.Title != "深更半夜发个包" {
 		t.Fatalf("Title = %q", output.Title)
 	}
+	if !output.BackfillConfirmed || output.PlatformVideoID != "video-published-1" {
+		t.Fatalf("backfill = %+v", output)
+	}
+	if !strings.HasSuffix(output.VideoURL, "/platform/post/detail/video-published-1") {
+		t.Fatalf("VideoURL = %q", output.VideoURL)
+	}
 }
 
 func TestPublishWorkflowDryRun(t *testing.T) {
@@ -329,7 +335,16 @@ customElements.define('wujie-app', class extends HTMLElement {
 	})
 	mux.HandleFunc("/platform/post/list", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		fmt.Fprint(w, `<!doctype html><html><body><h1>视频管理</h1></body></html>`)
+		fmt.Fprint(w, `<!doctype html><html><body>
+<wujie-app></wujie-app>
+<script>
+customElements.define('wujie-app', class extends HTMLElement {
+  connectedCallback() {
+    const root = this.attachShadow({mode: 'open'});
+    root.innerHTML = '<article data-video-item data-video-id="video-published-1" data-status="published"><a href="/platform/post/detail/video-published-1"><h3 data-video-title>深更半夜发个包</h3></a></article>';
+  }
+});
+</script></body></html>`)
 	})
 	mux.HandleFunc("/login.html", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")

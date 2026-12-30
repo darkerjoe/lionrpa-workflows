@@ -51,6 +51,7 @@ type PublishWorkflow struct {
 	uploadTimeout  time.Duration
 	uiTimeout      time.Duration
 	publishTimeout time.Duration
+	backfillTimeout time.Duration
 	coverWait      time.Duration
 	pollInterval   time.Duration
 }
@@ -70,6 +71,7 @@ func New() *PublishWorkflow {
 		uploadTimeout:   3 * time.Minute,
 		uiTimeout:       30 * time.Second,
 		publishTimeout:  30 * time.Second,
+		backfillTimeout: 10 * time.Second,
 		coverWait:       8 * time.Second,
 		pollInterval:    500 * time.Millisecond,
 	}
@@ -79,7 +81,7 @@ func New() *PublishWorkflow {
 func (w *PublishWorkflow) Name() string { return "wechat.videos.publish" }
 
 // Version returns the workflow version.
-func (w *PublishWorkflow) Version() string { return "0.1.0" }
+func (w *PublishWorkflow) Version() string { return "0.2.0" }
 
 // Description explains what the workflow does.
 func (w *PublishWorkflow) Description() string {
@@ -163,16 +165,40 @@ func (w *PublishWorkflow) Run(
 	if err := w.publish(ctx, page); err != nil {
 		return failed(err)
 	}
+	backfill, confirmed := w.backfill(ctx, page, input.Title)
 	data, err := json.Marshal(Output{
-		Published: true,
-		FinalURL:  page.URL(ctx),
-		Title:     input.Title,
-		Topics:    topics,
+		Published:         true,
+		FinalURL:          page.URL(ctx),
+		Title:             input.Title,
+		Topics:            topics,
+		PlatformVideoID:   backfill.PlatformID,
+		VideoURL:          backfill.URL,
+		BackfillConfirmed: confirmed,
 	})
 	if err != nil {
 		return rpaflow.Result{}, err
 	}
 	return rpaflow.Result{Status: rpaflow.StatusSucceeded, Output: data}, nil
+}
+
+func (w *PublishWorkflow) backfill(ctx context.Context, page *platform.Page, title string) (platform.Video, bool) {
+	var found platform.Video
+	ok := false
+	_ = w.waitFor(ctx, w.backfillTimeout, func() (bool, error) {
+		items, err := platform.ListVideos(ctx, page, platform.ListOptions{ShadowHost: w.shadowHost})
+		if err != nil {
+			return false, nil
+		}
+		for _, item := range items {
+			if strings.TrimSpace(item.Title) == strings.TrimSpace(title) {
+				found = item
+				ok = true
+				return true, nil
+			}
+		}
+		return false, nil
+	})
+	return found, ok
 }
 
 func failed(err error) (rpaflow.Result, error) {
