@@ -5,7 +5,7 @@ LionRPA 的平台业务 workflow 仓库，独立于 RPA core 和业务消费方�
 > 本仓库只保留最小入口文档和代码。完整架构、API、测试、部署、运维和 ADR 统一放在：
 > `C:\doc-workspace\lionrpa\workflows\`
 >
-> 当前状态：`wechat/videos/publish` 已实现，并通过 Windows 与 Linux + Chrome stable 159 的 mock 平台测试；`wechat/videos/crawl` 等待实现。
+> 当前状态：`wechat/videos/publish` 与只读首版 `wechat/videos/crawl` 已实现，并通过 Windows 与 Linux + Chrome stable 159 的 mock 平台测试。
 
 ## 模块
 
@@ -18,7 +18,7 @@ xiaohongshu/     小红书平台 module
 
 ```text
 wechat/videos/publish    已实现（从 wechat-channels.publish 迁移）
-wechat/videos/crawl      待实现
+wechat/videos/crawl      已实现（只读首版，真实页面选择器待验证）
 ```
 
 `publish`、`crawl` 只是当前首批 workflow，不是动作全集。完整目录规则见 `C:\doc-workspace\lionrpa\docs\workflow-layout.md`，发布流程说明见 `C:\doc-workspace\lionrpa\workflows\docs\wechat-videos-publish.md`。

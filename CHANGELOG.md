@@ -6,7 +6,10 @@
 - 删除空的 publish/crawl 动作占位目录，等真实 workflow 实现时再创建；
 - 明确 publish/crawl 只是首批 workflow，不是动作全集；
 - 实现 `wechat/videos/publish`（`wechat.videos.publish`）：从 wechat-channels 迁移，使用 RPA core + Web Channel；
-- 增加 dry-run、人工登录、输入校验和 mock 平台 Chrome 测试。
+- 增加 dry-run、人工登录、输入校验和 mock 平台 Chrome 测试；
+- 抽取 `wechat/internal/platform`，共享页面动作、登录、Shadow Region；
+- 实现只读首版 `wechat/videos/crawl`（`wechat.videos.crawl`）：列表读取、max_items、match_title 回填匹配；
+- 增加 crawl 的 Windows/Linux + Chrome mock 平台测试。
 
 ## 0.1.0 - 2026-12-30
 

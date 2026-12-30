@@ -15,10 +15,12 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/darkerjoe/lionrpa-workflows/wechat/internal/platform"
 )
 
-func (w *PublishWorkflow) openCreatePage(ctx context.Context, page *page) error {
-	if err := page.navigate(ctx, w.homeURL); err != nil {
+func (w *PublishWorkflow) openCreatePage(ctx context.Context, page *platform.Page) error {
+	if err := page.Navigate(ctx, w.homeURL); err != nil {
 		return err
 	}
 	if err := w.waitFor(ctx, w.uiTimeout, func() (bool, error) {
@@ -27,7 +29,7 @@ func (w *PublishWorkflow) openCreatePage(ctx context.Context, page *page) error 
 		return err
 	}
 
-	shadow := page.shadow(w.shadowHost)
+	shadow := page.Shadow(w.shadowHost)
 	clicked, err := clickVisibleButton(ctx, shadow, "发表视频")
 	if err != nil {
 		return err
@@ -36,10 +38,10 @@ func (w *PublishWorkflow) openCreatePage(ctx context.Context, page *page) error 
 		return errors.New("发表视频 button not found")
 	}
 	return w.waitFor(ctx, w.uiTimeout, func() (bool, error) {
-		if !strings.Contains(page.url(ctx), "/platform/post/create") {
+		if !strings.Contains(page.URL(ctx), "/platform/post/create") {
 			return false, nil
 		}
-		raw, err := page.eval(ctx, fmt.Sprintf(`(() => {
+		raw, err := page.Eval(ctx, fmt.Sprintf(`(() => {
 			const host = document.querySelector('wujie-app');
 			if (!host || !host.shadowRoot) return false;
 			return !!host.shadowRoot.querySelector(%q);
@@ -52,9 +54,9 @@ func (w *PublishWorkflow) openCreatePage(ctx context.Context, page *page) error 
 	})
 }
 
-func (w *PublishWorkflow) uploadVideo(ctx context.Context, page *page, video string) error {
-	shadow := page.shadow(w.shadowHost)
-	if err := shadow.upload(ctx, w.videoInput, []string{video}); err != nil {
+func (w *PublishWorkflow) uploadVideo(ctx context.Context, page *platform.Page, video string) error {
+	shadow := page.Shadow(w.shadowHost)
+	if err := shadow.Upload(ctx, w.videoInput, []string{video}); err != nil {
 		return err
 	}
 	return w.waitFor(ctx, w.uploadTimeout, func() (bool, error) {
@@ -66,8 +68,8 @@ func (w *PublishWorkflow) uploadVideo(ctx context.Context, page *page, video str
 	})
 }
 
-func (w *PublishWorkflow) uploadCover(ctx context.Context, page *page, cover string) error {
-	shadow := page.shadow(w.shadowHost)
+func (w *PublishWorkflow) uploadCover(ctx context.Context, page *platform.Page, cover string) error {
+	shadow := page.Shadow(w.shadowHost)
 	clicked, err := clickVisibleText(ctx, shadow, "编辑")
 	if err != nil {
 		return err
@@ -84,7 +86,7 @@ func (w *PublishWorkflow) uploadCover(ctx context.Context, page *page, cover str
 	}); err != nil {
 		return err
 	}
-	if err := shadow.upload(ctx, w.coverInput, []string{cover}); err != nil {
+	if err := shadow.Upload(ctx, w.coverInput, []string{cover}); err != nil {
 		return err
 	}
 	if err := sleepCtx(ctx, w.coverWait); err != nil {
@@ -108,19 +110,19 @@ func (w *PublishWorkflow) uploadCover(ctx context.Context, page *page, cover str
 
 func (w *PublishWorkflow) fillMetadata(
 	ctx context.Context,
-	page *page,
+	page *platform.Page,
 	title string,
 	description string,
 ) error {
-	shadow := page.shadow(w.shadowHost)
-	if err := shadow.fill(ctx, w.titleInput, title); err != nil {
+	shadow := page.Shadow(w.shadowHost)
+	if err := shadow.Fill(ctx, w.titleInput, title); err != nil {
 		return err
 	}
-	if err := shadow.typeText(ctx, w.descriptionArea, description); err != nil {
+	if err := shadow.Type(ctx, w.descriptionArea, description); err != nil {
 		return err
 	}
 
-	titleRaw, err := shadow.eval(ctx, fmt.Sprintf(
+	titleRaw, err := shadow.Eval(ctx, fmt.Sprintf(
 		`(() => { const el = this.querySelector(%q); return el ? el.value : ''; })()`,
 		w.titleInput,
 	))
@@ -131,7 +133,7 @@ func (w *PublishWorkflow) fillMetadata(
 	if titleNow != title {
 		return errors.New("short title was not applied")
 	}
-	descriptionRaw, err := shadow.eval(ctx, fmt.Sprintf(
+	descriptionRaw, err := shadow.Eval(ctx, fmt.Sprintf(
 		`(() => { const el = this.querySelector(%q); return el ? el.innerText : ''; })()`,
 		w.descriptionArea,
 	))
@@ -145,8 +147,8 @@ func (w *PublishWorkflow) fillMetadata(
 	return nil
 }
 
-func (w *PublishWorkflow) publish(ctx context.Context, page *page) error {
-	shadow := page.shadow(w.shadowHost)
+func (w *PublishWorkflow) publish(ctx context.Context, page *platform.Page) error {
+	shadow := page.Shadow(w.shadowHost)
 	clicked, err := clickVisibleButton(ctx, shadow, "发表")
 	if err != nil {
 		return err
@@ -155,12 +157,12 @@ func (w *PublishWorkflow) publish(ctx context.Context, page *page) error {
 		return errors.New("发表 button not found")
 	}
 	return w.waitFor(ctx, w.publishTimeout, func() (bool, error) {
-		return strings.Contains(page.url(ctx), "/platform/post/list"), nil
+		return strings.Contains(page.URL(ctx), "/platform/post/list"), nil
 	})
 }
 
-func clickVisibleButton(ctx context.Context, shadow *region, text string) (bool, error) {
-	raw, err := shadow.eval(ctx, fmt.Sprintf(`(() => {
+func clickVisibleButton(ctx context.Context, shadow *platform.Region, text string) (bool, error) {
+	raw, err := shadow.Eval(ctx, fmt.Sprintf(`(() => {
 		const visible = (el) => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
 		const candidates = [...this.querySelectorAll('button, [role="button"]')]
 			.filter((el) => visible(el) && (el.innerText || '').trim() === %q);
@@ -175,8 +177,8 @@ func clickVisibleButton(ctx context.Context, shadow *region, text string) (bool,
 	return ok && clicked, nil
 }
 
-func clickVisibleText(ctx context.Context, shadow *region, text string) (bool, error) {
-	raw, err := shadow.eval(ctx, fmt.Sprintf(`(() => {
+func clickVisibleText(ctx context.Context, shadow *platform.Region, text string) (bool, error) {
+	raw, err := shadow.Eval(ctx, fmt.Sprintf(`(() => {
 		const visible = (el) => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
 		const candidates = [...this.querySelectorAll('*')]
 			.filter((el) => visible(el) && (el.innerText || '').trim() === %q);
@@ -191,8 +193,8 @@ func clickVisibleText(ctx context.Context, shadow *region, text string) (bool, e
 	return ok && clicked, nil
 }
 
-func visibleButton(ctx context.Context, shadow *region, text string) (bool, error) {
-	raw, err := shadow.eval(ctx, fmt.Sprintf(`(() => {
+func visibleButton(ctx context.Context, shadow *platform.Region, text string) (bool, error) {
+	raw, err := shadow.Eval(ctx, fmt.Sprintf(`(() => {
 		const visible = (el) => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
 		return [...this.querySelectorAll('button, [role="button"]')]
 			.some((el) => visible(el) && (el.innerText || '').trim() === %q);
@@ -204,8 +206,8 @@ func visibleButton(ctx context.Context, shadow *region, text string) (bool, erro
 	return ok && visible, nil
 }
 
-func visibleButtonReady(ctx context.Context, shadow *region, text string) (bool, error) {
-	raw, err := shadow.eval(ctx, fmt.Sprintf(`(() => {
+func visibleButtonReady(ctx context.Context, shadow *platform.Region, text string) (bool, error) {
+	raw, err := shadow.Eval(ctx, fmt.Sprintf(`(() => {
 		const visible = (el) => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
 		const button = [...this.querySelectorAll('button, [role="button"]')]
 			.find((el) => visible(el) && (el.innerText || '').trim() === %q);

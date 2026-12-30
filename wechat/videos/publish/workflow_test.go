@@ -25,6 +25,7 @@ import (
 	"github.com/darkerjoe/lionrpa/channel"
 	"github.com/darkerjoe/lionrpa/engine"
 	"github.com/darkerjoe/lionrpa/human"
+	"github.com/darkerjoe/lionrpa-workflows/wechat/internal/platform"
 	rpaflow "github.com/darkerjoe/lionrpa/workflow"
 	"github.com/darkerjoe/lionrpa/web"
 )
@@ -211,7 +212,7 @@ func TestPublishWorkflowNeedsHumanForLogin(t *testing.T) {
 	if result.Status != rpaflow.StatusNeedsHuman || result.Human == nil || result.Human.Kind != human.KindQRCode {
 		t.Fatalf("result = %+v", result)
 	}
-	var data loginRequestData
+	var data platform.LoginRequestData
 	if err := json.Unmarshal(result.Human.Data, &data); err != nil {
 		t.Fatalf("human data: %v", err)
 	}

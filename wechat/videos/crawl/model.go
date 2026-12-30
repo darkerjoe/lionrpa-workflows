@@ -1,0 +1,59 @@
+// +----------------------------------------------------------------------
+// | LionRPA Workflows
+// +----------------------------------------------------------------------
+// | Copyright (c) 2026 darkerjoe
+// +----------------------------------------------------------------------
+// | Licensed ( MIT )
+// +----------------------------------------------------------------------
+// | Description: wechat/videos/crawl/model
+// +----------------------------------------------------------------------
+package crawl
+
+import (
+	"encoding/json"
+	"time"
+)
+
+// Input is the JSON input accepted by the 视频号 published-video crawl workflow.
+type Input struct {
+	Profile    string `json:"profile,omitempty"`
+	MaxItems   int    `json:"max_items,omitempty"`
+	MatchTitle string `json:"match_title,omitempty"`
+}
+
+// Video is one normalized video item from the content-management list.
+type Video struct {
+	PlatformID  string            `json:"platform_id,omitempty"`
+	Title       string            `json:"title"`
+	Status      string            `json:"status,omitempty"`
+	PublishedAt string            `json:"published_at,omitempty"`
+	URL         string            `json:"url,omitempty"`
+	CoverURL    string            `json:"cover_url,omitempty"`
+	Metrics     map[string]string `json:"metrics,omitempty"`
+}
+
+// Output is the read-only crawl result with source and capture metadata.
+type Output struct {
+	SourceURL    string    `json:"source_url"`
+	CapturedAt   time.Time `json:"captured_at"`
+	VisibleCount int       `json:"visible_count"`
+	Truncated    bool      `json:"truncated"`
+	MatchTitle   string    `json:"match_title,omitempty"`
+	Matched      []Video   `json:"matched,omitempty"`
+	Items        []Video   `json:"items"`
+}
+
+var inputSchema = json.RawMessage(`{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "profile": {"type": "string", "description": "Optional browser Profile name"},
+    "max_items": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100,
+      "description": "Maximum items to return; defaults to 20"
+    },
+    "match_title": {"type": "string", "description": "Optional exact title match for publish backfill"}
+  }
+}`)

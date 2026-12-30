@@ -19,6 +19,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/darkerjoe/lionrpa-workflows/wechat/internal/platform"
 	"github.com/darkerjoe/lionrpa/channel"
 	rpaflow "github.com/darkerjoe/lionrpa/workflow"
 )
@@ -123,7 +124,7 @@ func (w *PublishWorkflow) Run(
 	}
 	defer func() { _ = session.Close() }()
 
-	page := newPage(session)
+	page := platform.NewPage(session)
 	if pending, err := w.ensureLoggedIn(ctx, env, page); err != nil {
 		return failed(err)
 	} else if pending != nil {
@@ -149,7 +150,7 @@ func (w *PublishWorkflow) Run(
 		data, err := json.Marshal(Output{
 			Published: false,
 			DryRun:    true,
-			FinalURL:  page.url(ctx),
+			FinalURL:  page.URL(ctx),
 			Title:     input.Title,
 			Topics:    topics,
 		})
@@ -164,7 +165,7 @@ func (w *PublishWorkflow) Run(
 	}
 	data, err := json.Marshal(Output{
 		Published: true,
-		FinalURL:  page.url(ctx),
+		FinalURL:  page.URL(ctx),
 		Title:     input.Title,
 		Topics:    topics,
 	})
