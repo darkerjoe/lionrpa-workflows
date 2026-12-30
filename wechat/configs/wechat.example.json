@@ -82,6 +82,11 @@
       "data_url": "https://store.weixin.qq.com/ec-agency/goods/pool/target-goods",
       "supply_tab_label": "商家供货",
       "login_cookie": "mcn_magic",
+      "list_path": "/shop-faas/mmecfindermcnnode/hs/listHeadSupplierExclusiveSpuItems?token=&lang=zh_CN",
+      "exclusive_source": 1,
+      "credential_cookie": "mcn_magic",
+      "credential_header": "mcn_magic",
+      "max_pages": 100,
       "default_max_items": 100,
       "max_allowed_items": 500
     },

@@ -1,5 +1,15 @@
 # 变更记录
 
+## 0.23.0 - 2026-12-31
+
+- `wechat.leader_products.crawl` 升级为 `0.2.0`：
+  - 改用定向商品列表接口的 `pageContext` 翻页，不再只读取首屏 10 条；
+  - 支持 `list_path`、`exclusive_source`、`max_pages`、凭证 Cookie/Header 配置；
+  - 增加 `merchantId`、`merchantLogo`、`headSupplierId`、`headSupplierName`、`commissionAmount`、`promotions`、`finderCount`、`publicCommissionRate` 等字段；
+  - envelope 增加 `total_count`；
+  - 真实账号翻 16 页，取得 157 条唯一条目、接口 total=161；
+  - 仍未取得 `category`、`brandId`、`leaderId`、`originalPrice`、`dailySales`、`hot2h`、`weekOrders`、`imageLabel`。
+
 ## 0.22.0 - 2026-12-31
 
 - 新增 `wechat.store.login`：

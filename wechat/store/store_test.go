@@ -188,13 +188,18 @@ func TestStoreWorkflowsWithMockPages(t *testing.T) {
 		t.Fatalf("NewLeadersWithOptions: %v", err)
 	}
 	products, err := NewLeaderProductsWithOptions(LeaderProductsOptions{
-		Common:          common,
-		LoginURL:        server.URL + "/ec-agency/",
-		DataURL:         server.URL + "/ec-agency/goods/pool/target-goods",
-		SupplyTabLabel:  "商家供货",
-		LoginCookie:     "mcn_magic",
-		DefaultMaxItems: 10,
-		MaxAllowedItems: 20,
+		Common:           common,
+		LoginURL:         server.URL + "/ec-agency/",
+		DataURL:          server.URL + "/ec-agency/goods/pool/target-goods",
+		SupplyTabLabel:   "商家供货",
+		LoginCookie:      "mcn_magic",
+		ListPath:         "/shop-faas/mmecfindermcnnode/hs/listHeadSupplierExclusiveSpuItems?token=&lang=zh_CN",
+		ExclusiveSource:  1,
+		CredentialCookie: "mcn_magic",
+		CredentialHeader: "mcn_magic",
+		MaxPages:         10,
+		DefaultMaxItems:  10,
+		MaxAllowedItems:  20,
 	})
 	if err != nil {
 		t.Fatalf("NewLeaderProductsWithOptions: %v", err)
@@ -269,15 +274,17 @@ func TestStoreWorkflowsWithMockPages(t *testing.T) {
 	if err := json.Unmarshal(run(products.Name(), leader.ID, map[string]any{"account_id": leader.ID, "max_items": 1}), &productOutput); err != nil {
 		t.Fatalf("decode product output: %v", err)
 	}
-	if productOutput.CaptureID == "" || productOutput.WorkflowVersion != "0.1.1" {
+	if productOutput.CaptureID == "" || productOutput.WorkflowVersion != "0.2.0" {
 		t.Fatalf("product metadata = %q %q", productOutput.CaptureID, productOutput.WorkflowVersion)
 	}
-	if productOutput.VisibleCount != 2 || !productOutput.Truncated || len(productOutput.Records) != 1 {
-		t.Fatalf("product counts = visible %d truncated %v records %d", productOutput.VisibleCount, productOutput.Truncated, len(productOutput.Records))
+	if productOutput.VisibleCount != 2 || productOutput.TotalCount != 2 || !productOutput.Truncated || len(productOutput.Records) != 1 {
+		t.Fatalf("product counts = visible %d total %d truncated %v records %d", productOutput.VisibleCount, productOutput.TotalCount, productOutput.Truncated, len(productOutput.Records))
 	}
 	first := productOutput.Records[0]
 	if first["uid"] != "10000000000001" || first["title"] != "测试商品A" || first["commissionRate"] != "50%" ||
-		first["commissionType"] != "2" || first["monthlySales"] != "252" || first["price"] != 9.9 {
+		first["commissionType"] != "2" || first["monthlySales"] != "252" || first["price"] != 9.9 ||
+		first["merchantId"] != "wx_test_shop" || first["promotions"] != 16.0 ||
+		first["serviceFeeRate"] != "55%" || first["estimatedServiceFee"] != 5.44 {
 		t.Fatalf("first product = %#v", first)
 	}
 
@@ -338,6 +345,17 @@ navs.forEach((li) => li.addEventListener('click', () => {
   }
 }));`
 		writeStorePage(w, "mcn_magic", `<div class="account-alias">测试团长</div>`, body, script)
+	})
+	mux.HandleFunc("/shop-faas/mmecfindermcnnode/hs/listHeadSupplierExclusiveSpuItems", func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("mcn_magic") != "test" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"code":0,"exclusiveSpuItems":[
+{"spu":{"id":"10000000000001","name":"测试商品A","icon":"https://example.test/a.png","price":{"sellingPrice":990},"sales":{"monthlySales":252,"cumulativeSales":4558,"goodEvaluationRatio":99591},"headSupplierItemLink":"test-link-a"},"promote":{"commission":{"commissionRate":0,"commission":0,"commissionType":1,"normalCommissionRatio":500000},"serviceFee":{"serviceFeeRate":550000,"serviceFee":544},"finderCount":16,"startTime":"5","endTime":"4294967290"},"shop":{"name":"测试商家","icon":"https://example.test/shop.png","appid":"wx_test_shop","shopScore":462,"serviceGuarantees":[{"desc":"包邮","flag":"7"}]},"headSupplier":{"name":"测试供货","appid":"wx_test_supplier"}},
+{"spu":{"id":"10000000000002","name":"测试商品B","price":{"sellingPrice":2790},"sales":{"monthlySales":1601,"cumulativeSales":30477},"isBrandGoodProduct":0},"promote":{"commission":{"commissionRate":0,"commission":0,"commissionType":0,"normalCommissionRatio":10000},"serviceFee":{"serviceFeeRate":200000,"serviceFee":558},"finderCount":5,"startTime":"5","endTime":"4294967290"},"shop":{"name":"测试商家2","appid":"wx_test_shop2","serviceGuarantees":[]},"headSupplier":{"name":"测试供货","appid":"wx_test_supplier"}}
+],"pageContextResp":{"total":2,"isLastPage":true,"pageContext":""}}`))
 	})
 	mux.HandleFunc("/ec-agency/goods/pool/target-goods", func(w http.ResponseWriter, _ *http.Request) {
 		body := `

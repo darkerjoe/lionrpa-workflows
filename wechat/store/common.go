@@ -45,6 +45,7 @@ type Envelope struct {
 	PeriodStart     string           `json:"period_start,omitempty"`
 	PeriodEnd       string           `json:"period_end,omitempty"`
 	VisibleCount    int              `json:"visible_count,omitempty"`
+	TotalCount      int              `json:"total_count,omitempty"`
 	Truncated       bool             `json:"truncated,omitempty"`
 	Fragments       []Fragment       `json:"fragments,omitempty"`
 	Completeness    *Completeness    `json:"completeness,omitempty"`

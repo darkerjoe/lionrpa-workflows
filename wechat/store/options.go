@@ -34,6 +34,12 @@ const (
 	DefaultPeriodTabLabel = "近30天"
 	// DefaultLeaderProductsURL is the target-goods page.
 	DefaultLeaderProductsURL = "https://store.weixin.qq.com/ec-agency/goods/pool/target-goods"
+	// DefaultLeaderProductsListPath is the target-goods list API.
+	DefaultLeaderProductsListPath = "/shop-faas/mmecfindermcnnode/hs/listHeadSupplierExclusiveSpuItems?token=&lang=zh_CN"
+	// DefaultLeaderProductsExclusiveSource selects the 商家供货 list.
+	DefaultLeaderProductsExclusiveSource = 1
+	// DefaultLeaderProductsMaxPages bounds target-goods page-context paging.
+	DefaultLeaderProductsMaxPages = 100
 	// DefaultSupplyTabLabel is the only tab the product workflow may read.
 	DefaultSupplyTabLabel = "商家供货"
 	// DefaultMerchantsLoginURL is the shop login entry.
@@ -113,25 +119,35 @@ func DefaultLeadersOptions() LeadersOptions {
 
 // LeaderProductsOptions configures wechat.leader_products.crawl.
 type LeaderProductsOptions struct {
-	Common          CommonOptions
-	LoginURL        string
-	DataURL         string
-	SupplyTabLabel  string
-	LoginCookie     string
-	DefaultMaxItems int
-	MaxAllowedItems int
+	Common           CommonOptions
+	LoginURL         string
+	DataURL          string
+	SupplyTabLabel   string
+	LoginCookie      string
+	ListPath         string
+	ExclusiveSource  int
+	CredentialCookie string
+	CredentialHeader string
+	MaxPages         int
+	DefaultMaxItems  int
+	MaxAllowedItems  int
 }
 
 // DefaultLeaderProductsOptions returns defaults for the target-goods workflow.
 func DefaultLeaderProductsOptions() LeaderProductsOptions {
 	return LeaderProductsOptions{
-		Common:          DefaultCommonOptions(),
-		LoginURL:        DefaultLeadersLoginURL,
-		DataURL:         DefaultLeaderProductsURL,
-		SupplyTabLabel:  DefaultSupplyTabLabel,
-		LoginCookie:     DefaultAgencyLoginCookie,
-		DefaultMaxItems: DefaultMaxItems,
-		MaxAllowedItems: MaxAllowedItems,
+		Common:           DefaultCommonOptions(),
+		LoginURL:         DefaultLeadersLoginURL,
+		DataURL:          DefaultLeaderProductsURL,
+		SupplyTabLabel:   DefaultSupplyTabLabel,
+		LoginCookie:      DefaultAgencyLoginCookie,
+		ListPath:         DefaultLeaderProductsListPath,
+		ExclusiveSource:  DefaultLeaderProductsExclusiveSource,
+		CredentialCookie: DefaultAgencyLoginCookie,
+		CredentialHeader: DefaultAgencyLoginCookie,
+		MaxPages:         DefaultLeaderProductsMaxPages,
+		DefaultMaxItems:  DefaultMaxItems,
+		MaxAllowedItems:  MaxAllowedItems,
 	}
 }
 

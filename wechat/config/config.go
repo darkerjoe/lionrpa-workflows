@@ -129,12 +129,17 @@ type StoreLeadersConfig struct {
 
 // StoreLeaderProductsConfig configures wechat.leader_products.crawl.
 type StoreLeaderProductsConfig struct {
-	LoginURL        string `json:"login_url"`
-	DataURL         string `json:"data_url"`
-	SupplyTabLabel  string `json:"supply_tab_label"`
-	LoginCookie     string `json:"login_cookie"`
-	DefaultMaxItems int    `json:"default_max_items"`
-	MaxAllowedItems int    `json:"max_allowed_items"`
+	LoginURL         string `json:"login_url"`
+	DataURL          string `json:"data_url"`
+	SupplyTabLabel   string `json:"supply_tab_label"`
+	LoginCookie      string `json:"login_cookie"`
+	ListPath         string `json:"list_path"`
+	ExclusiveSource  int    `json:"exclusive_source"`
+	CredentialCookie string `json:"credential_cookie"`
+	CredentialHeader string `json:"credential_header"`
+	MaxPages         int    `json:"max_pages"`
+	DefaultMaxItems  int    `json:"default_max_items"`
+	MaxAllowedItems  int    `json:"max_allowed_items"`
 }
 
 // StoreMerchantsConfig configures wechat.merchants.crawl.
@@ -250,12 +255,17 @@ func Default() File {
 				LoginCookie:    leadersDefaults.LoginCookie,
 			},
 			LeaderProducts: StoreLeaderProductsConfig{
-				LoginURL:        leaderProductsDefaults.LoginURL,
-				DataURL:         leaderProductsDefaults.DataURL,
-				SupplyTabLabel:  leaderProductsDefaults.SupplyTabLabel,
-				LoginCookie:     leaderProductsDefaults.LoginCookie,
-				DefaultMaxItems: leaderProductsDefaults.DefaultMaxItems,
-				MaxAllowedItems: leaderProductsDefaults.MaxAllowedItems,
+				LoginURL:         leaderProductsDefaults.LoginURL,
+				DataURL:          leaderProductsDefaults.DataURL,
+				SupplyTabLabel:   leaderProductsDefaults.SupplyTabLabel,
+				LoginCookie:      leaderProductsDefaults.LoginCookie,
+				ListPath:         leaderProductsDefaults.ListPath,
+				ExclusiveSource:  leaderProductsDefaults.ExclusiveSource,
+				CredentialCookie: leaderProductsDefaults.CredentialCookie,
+				CredentialHeader: leaderProductsDefaults.CredentialHeader,
+				MaxPages:         leaderProductsDefaults.MaxPages,
+				DefaultMaxItems:  leaderProductsDefaults.DefaultMaxItems,
+				MaxAllowedItems:  leaderProductsDefaults.MaxAllowedItems,
 			},
 			Merchants: StoreMerchantsConfig{
 				LoginURL:      merchantDefaults.LoginURL,
@@ -459,13 +469,18 @@ func (c StoreConfig) LeadersOptions() store.LeadersOptions {
 // LeaderProductsOptions converts the store leader-products section to workflow options.
 func (c StoreConfig) LeaderProductsOptions() store.LeaderProductsOptions {
 	return store.LeaderProductsOptions{
-		Common:          c.CommonOptions(),
-		LoginURL:        c.LeaderProducts.LoginURL,
-		DataURL:         c.LeaderProducts.DataURL,
-		SupplyTabLabel:  c.LeaderProducts.SupplyTabLabel,
-		LoginCookie:     c.LeaderProducts.LoginCookie,
-		DefaultMaxItems: c.LeaderProducts.DefaultMaxItems,
-		MaxAllowedItems: c.LeaderProducts.MaxAllowedItems,
+		Common:           c.CommonOptions(),
+		LoginURL:         c.LeaderProducts.LoginURL,
+		DataURL:          c.LeaderProducts.DataURL,
+		SupplyTabLabel:   c.LeaderProducts.SupplyTabLabel,
+		LoginCookie:      c.LeaderProducts.LoginCookie,
+		ListPath:         c.LeaderProducts.ListPath,
+		ExclusiveSource:  c.LeaderProducts.ExclusiveSource,
+		CredentialCookie: c.LeaderProducts.CredentialCookie,
+		CredentialHeader: c.LeaderProducts.CredentialHeader,
+		MaxPages:         c.LeaderProducts.MaxPages,
+		DefaultMaxItems:  c.LeaderProducts.DefaultMaxItems,
+		MaxAllowedItems:  c.LeaderProducts.MaxAllowedItems,
 	}
 }
 
