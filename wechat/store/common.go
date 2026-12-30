@@ -315,6 +315,17 @@ func parseCount(value string) (int, bool) {
 	return int(math.Round(parsed)), true
 }
 
+func parseDurationDays(value string) (int, bool) {
+	if days, ok := parseCount(value); ok {
+		return days, true
+	}
+	match := durationDaysPattern.FindStringSubmatch(value)
+	if len(match) != 2 {
+		return 0, false
+	}
+	return parseCount(match[1])
+}
+
 func leaderMetricLabels() map[string]string {
 	return map[string]string{
 		"动销GMV":      "dsGMV",
@@ -365,7 +376,10 @@ func parseLeaderMetrics(text string) map[string]any {
 	return records
 }
 
-var periodRangePattern = regexp.MustCompile(`当前展示数据为\s*(\d{4}-\d{2}-\d{2})\s*至\s*(\d{4}-\d{2}-\d{2})`)
+var (
+	periodRangePattern  = regexp.MustCompile(`当前展示数据为\s*(\d{4}-\d{2}-\d{2})\s*至\s*(\d{4}-\d{2}-\d{2})`)
+	durationDaysPattern = regexp.MustCompile(`(\d+)\s*天`)
+)
 
 func parsePeriodRange(text string) (string, string) {
 	match := periodRangePattern.FindStringSubmatch(text)

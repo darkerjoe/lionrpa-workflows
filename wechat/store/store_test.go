@@ -93,6 +93,15 @@ func TestParseLeaderMetrics(t *testing.T) {
 	}
 }
 
+func TestParseDurationDays(t *testing.T) {
+	if days, ok := parseDurationDays("134天"); !ok || days != 134 {
+		t.Fatalf("parseDurationDays(134天) = %d, %v", days, ok)
+	}
+	if days, ok := parseDurationDays("新店开张"); ok || days != 0 {
+		t.Fatalf("parseDurationDays(新店开张) = %d, %v", days, ok)
+	}
+}
+
 func TestMerchantCompletenessPartial(t *testing.T) {
 	completeness := merchantCompleteness([]Fragment{
 		{Name: "home", Status: "ok"},

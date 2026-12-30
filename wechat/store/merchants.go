@@ -240,7 +240,7 @@ func (w *MerchantsWorkflow) captureProfile(ctx context.Context, page *platform.P
 	durationFound := false
 	if match := merchantDurationPattern.FindStringSubmatch(text); len(match) == 2 {
 		valueText := strings.TrimSpace(match[1])
-		if value, ok := parseCount(valueText); ok {
+		if value, ok := parseDurationDays(valueText); ok {
 			fragment.Fields["duration"] = value
 			durationFound = true
 		} else if valueText != "" {
@@ -280,13 +280,30 @@ func (w *MerchantsWorkflow) captureGoods(ctx context.Context, page *platform.Pag
 		return fragment
 	}
 	fragment.SourceURL = page.URL(ctx)
-	text, err := waitForShadowText(ctx, page, w.options.Common.ShadowHost, "商品列表", w.options.Common)
+	if _, err := waitForShadowText(ctx, page, w.options.Common.ShadowHost, "商品列表", w.options.Common); err != nil {
+		fragment.Error = err.Error()
+		return fragment
+	}
+	var goodsText string
+	err := waitFor(ctx, w.options.Common.UITimeout, w.options.Common.PollInterval, func() (bool, error) {
+		text, err := shadowBodyText(ctx, page, w.options.Common.ShadowHost)
+		if err != nil {
+			return false, err
+		}
+		goodsText = text
+		if match := merchantGoodsPattern.FindStringSubmatch(text); len(match) == 2 {
+			if count, ok := parseCount(match[1]); ok && (count > 0 || strings.Contains(text, "暂无数据")) {
+				return true, nil
+			}
+		}
+		return false, nil
+	})
 	if err != nil {
 		fragment.Error = err.Error()
 		return fragment
 	}
 	fragment.Status = PageStatusOK
-	if match := merchantGoodsPattern.FindStringSubmatch(text); len(match) == 2 {
+	if match := merchantGoodsPattern.FindStringSubmatch(goodsText); len(match) == 2 {
 		if value, ok := parseCount(match[1]); ok {
 			fragment.Fields["productCount"] = value
 		}
