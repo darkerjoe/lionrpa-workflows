@@ -65,7 +65,7 @@ func (o LeaderProductsOptions) Validate() error {
 func (w *LeaderProductsWorkflow) Name() string { return "wechat.leader_products.crawl" }
 
 // Version returns the workflow version.
-func (w *LeaderProductsWorkflow) Version() string { return "0.2.1" }
+func (w *LeaderProductsWorkflow) Version() string { return "0.3.0" }
 
 // Description explains the workflow.
 func (w *LeaderProductsWorkflow) Description() string {
@@ -345,8 +345,9 @@ func mapLeaderProduct(item leaderProductAPIItem) map[string]any {
 	record["monthlySales"] = fmt.Sprintf("%d", item.SPU.Sales.MonthlySales)
 	record["salesText"] = fmt.Sprintf("已售卖 %d", item.SPU.Sales.CumulativeSales)
 	record["promotionTime"] = leaderProductPromotionTime(item.Promote.StartTime, item.Promote.EndTime)
-	record["promotions"] = item.Promote.FinderCount
 	record["finderCount"] = item.Promote.FinderCount
+	record["isBrandGoodProduct"] = item.SPU.IsBrandGoodProduct
+	record["isHotBrandProduct"] = item.SPU.IsHotBrandProduct
 
 	commission := item.Promote.Commission
 	commissionType := ""

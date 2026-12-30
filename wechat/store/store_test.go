@@ -275,7 +275,7 @@ func TestStoreWorkflowsWithMockPages(t *testing.T) {
 	if err := json.Unmarshal(run(products.Name(), leader.ID, map[string]any{"account_id": leader.ID, "max_items": 1}), &productOutput); err != nil {
 		t.Fatalf("decode product output: %v", err)
 	}
-	if productOutput.CaptureID == "" || productOutput.WorkflowVersion != "0.2.1" {
+	if productOutput.CaptureID == "" || productOutput.WorkflowVersion != "0.3.0" {
 		t.Fatalf("product metadata = %q %q", productOutput.CaptureID, productOutput.WorkflowVersion)
 	}
 	if productOutput.VisibleCount != 2 || productOutput.TotalCount != 2 || !productOutput.Truncated || len(productOutput.Records) != 1 {
@@ -285,7 +285,7 @@ func TestStoreWorkflowsWithMockPages(t *testing.T) {
 	if first["uid"] != "10000000000001" || first["title"] != "测试商品A" || first["commissionRate"] != "50%" ||
 		first["commissionType"] != "2" || first["monthlySales"] != "252" || first["price"] != 9.9 ||
 		first["merchantId"] != "wx_test_shop" || first["leaderId"] != "wx_test_agency" ||
-		first["promotions"] != 16.0 ||
+		first["finderCount"] != 16.0 || first["isBrandGoodProduct"] != 0.0 ||
 		first["serviceFeeRate"] != "55%" || first["estimatedServiceFee"] != 5.44 {
 		t.Fatalf("first product = %#v", first)
 	}

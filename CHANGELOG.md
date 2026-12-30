@@ -1,5 +1,17 @@
 # 变更记录
 
+## 0.25.0 - 2026-12-31
+
+- 按业务口径修正 `wechat.leader_products.crawl`（升级为 `0.3.0`）：
+  - 移除 `promotions` 字段；`promotions` 是 dayushijie 的达人申请数量，不能与平台 `finderCount` 混用；
+  - 保留平台 `finderCount`，并新增 `isBrandGoodProduct` / `isHotBrandProduct` 品牌标识；
+  - `authStatus` 是 dayushijie 内部字段，不由 RPA 采集；
+  - `dailySales` / `hot2h` / `weekOrders` 由 dayushijie 汇总计算，不由 RPA 采集；
+  - `imageLabel` 是保留字段，不由 RPA 采集；
+- 确认定向商品接口只返回 `sellingPrice`，无法取得 `originalPrice`；
+- 确认接口没有 `brandId`/品牌名称，只提供品牌商品标识位；
+- 真实账号仍取得 157 条、total=161、16 页，输出不再包含 `promotions`。
+
 ## 0.24.0 - 2026-12-31
 
 - `wechat.leaders.crawl` 升级为 `0.1.2`：
