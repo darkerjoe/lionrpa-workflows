@@ -101,6 +101,13 @@ func TestLoadRejectsInvalidConfig(t *testing.T) {
 	}
 }
 
+func TestLoadAcceptsUTF8BOM(t *testing.T) {
+	data := append([]byte{0xEF, 0xBB, 0xBF}, []byte(`{}`)...)
+	if _, err := config.Load(data); err != nil {
+		t.Fatalf("Load with UTF-8 BOM: %v", err)
+	}
+}
+
 func TestPartialSectionKeepsDefaults(t *testing.T) {
 	cfg, err := config.Load([]byte(`{"crawl":{"content_url":"https://example.test/list"}}`))
 	if err != nil {

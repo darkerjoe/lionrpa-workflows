@@ -1,7 +1,7 @@
 github.com/darkerjoe/liongo-modules/browser v0.3.0 h1:Iv/IKMl4gMlL1dxFpFBR3Lw6UDJavfd43wbCbCKdw7M=
 github.com/darkerjoe/liongo-modules/browser v0.3.0/go.mod h1:Ix1ndri1wy+FUXhvzWcK8yOGLRBnaVlEcbOmIKWeg7I=
-github.com/darkerjoe/lionrpa v0.5.0 h1:QVG1wzXM7OnVbBIoO0GIaDP7mzTGf/8rk/GOZJItlVQ=
-github.com/darkerjoe/lionrpa v0.5.0/go.mod h1:2NoEfhlKZpfYKNgXQtlFlZH39J6QA/JxrUpku1Z7FrM=
+github.com/darkerjoe/lionrpa v0.5.1 h1:661T5bQv6v4peq6un2KPtH4Lyv+VnvYvt3Aw+4CdHi8=
+github.com/darkerjoe/lionrpa v0.5.1/go.mod h1:2NoEfhlKZpfYKNgXQtlFlZH39J6QA/JxrUpku1Z7FrM=
 github.com/darkerjoe/lionrpa/web v0.2.0 h1:Paac23a0vzYFQ8dqPqzDxOiKarHggDfSjZJB6+rQ3mg=
 github.com/darkerjoe/lionrpa/web v0.2.0/go.mod h1:rUDeR2tgSPS0b+2Yn3c5sWEGG8VsCUXALGBa/ocnUaY=
 github.com/dlclark/regexp2 v1.11.0 h1:G/nrcoOa7ZXlpoa/91N3X7mM3r8eIlMBBJZvsz/mxKI=

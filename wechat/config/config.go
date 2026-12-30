@@ -193,6 +193,7 @@ func LoadFile(path string) (File, error) {
 // Load parses and validates a WeChat workflow configuration document. Fields
 // omitted from the document keep their default values.
 func Load(data []byte) (File, error) {
+	data = bytes.TrimPrefix(data, []byte{0xEF, 0xBB, 0xBF})
 	cfg := Default()
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.DisallowUnknownFields()

@@ -13,6 +13,7 @@ LionRPA 的平台业务 workflow 仓库，独立于 RPA core 和业务消费方�
 wechat/          微信平台 module
   configs/       微信 workflow 非密钥配置示例
   config/        workflow 配置加载器
+  cmd/wechat-account-keeper  账号巡检参考 Worker
 xiaohongshu/     小红书平台 module
 ```
 

@@ -1,5 +1,12 @@
 # 变更记录
 
+## 0.7.0 - 2026-12-30
+
+- 新增 `cmd/wechat-account-keeper`：读取 RPA/WeChat 配置，装配账号文件存储、browser Profile、Web 通道、workflow、engine 和 Account Keeper；
+- 支持 `-once` 单次巡检和默认周期巡检；
+- config 加载器接受 UTF-8 BOM；
+- 不包含任务队列、HTTP API、账号创建或 dayushijie 用户绑定。
+
 ## 0.6.0 - 2026-12-30
 
 - publish/crawl/login 增加有类型 `Options` 与 `NewWithOptions`，所有 URL、selector、超时与 crawl 数量上限可配置；
