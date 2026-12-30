@@ -30,7 +30,7 @@ func (w *PublishWorkflow) openCreatePage(ctx context.Context, page *platform.Pag
 	}
 
 	shadow := page.Shadow(w.shadowHost)
-	clicked, err := clickVisibleButton(ctx, shadow, "发表视频")
+	clicked, err := clickVisibleButton(ctx, shadow, w.buttonSelector, w.createButtonText)
 	if err != nil {
 		return err
 	}
@@ -38,14 +38,14 @@ func (w *PublishWorkflow) openCreatePage(ctx context.Context, page *platform.Pag
 		return errors.New("发表视频 button not found")
 	}
 	return w.waitFor(ctx, w.uiTimeout, func() (bool, error) {
-		if !strings.Contains(page.URL(ctx), "/platform/post/create") {
+		if !strings.Contains(page.URL(ctx), w.createPathContains) {
 			return false, nil
 		}
 		raw, err := page.Eval(ctx, fmt.Sprintf(`(() => {
-			const host = document.querySelector('wujie-app');
+			const host = document.querySelector(%q);
 			if (!host || !host.shadowRoot) return false;
 			return !!host.shadowRoot.querySelector(%q);
-		})()`, w.videoInput))
+		})()`, w.shadowHost, w.videoInput))
 		if err != nil {
 			return false, nil
 		}
@@ -60,7 +60,7 @@ func (w *PublishWorkflow) uploadVideo(ctx context.Context, page *platform.Page, 
 		return err
 	}
 	return w.waitFor(ctx, w.uploadTimeout, func() (bool, error) {
-		ready, err := visibleButtonReady(ctx, shadow, "发表")
+		ready, err := visibleButtonReady(ctx, shadow, w.buttonSelector, w.publishButtonText)
 		if err != nil {
 			return false, nil
 		}
@@ -70,7 +70,7 @@ func (w *PublishWorkflow) uploadVideo(ctx context.Context, page *platform.Page, 
 
 func (w *PublishWorkflow) uploadCover(ctx context.Context, page *platform.Page, cover string) error {
 	shadow := page.Shadow(w.shadowHost)
-	clicked, err := clickVisibleText(ctx, shadow, "编辑")
+	clicked, err := clickVisibleText(ctx, shadow, w.textSelector, w.coverEditButtonText)
 	if err != nil {
 		return err
 	}
@@ -78,7 +78,7 @@ func (w *PublishWorkflow) uploadCover(ctx context.Context, page *platform.Page, 
 		return errors.New("cover edit control not found")
 	}
 	if err := w.waitFor(ctx, w.uiTimeout, func() (bool, error) {
-		visible, err := visibleButton(ctx, shadow, "确认")
+		visible, err := visibleButton(ctx, shadow, w.buttonSelector, w.confirmButtonText)
 		if err != nil {
 			return false, nil
 		}
@@ -92,7 +92,7 @@ func (w *PublishWorkflow) uploadCover(ctx context.Context, page *platform.Page, 
 	if err := sleepCtx(ctx, w.coverWait); err != nil {
 		return err
 	}
-	clicked, err = clickVisibleButton(ctx, shadow, "确认")
+	clicked, err = clickVisibleButton(ctx, shadow, w.buttonSelector, w.confirmButtonText)
 	if err != nil {
 		return err
 	}
@@ -100,7 +100,7 @@ func (w *PublishWorkflow) uploadCover(ctx context.Context, page *platform.Page, 
 		return errors.New("cover confirm button not found")
 	}
 	return w.waitFor(ctx, w.uiTimeout, func() (bool, error) {
-		visible, err := visibleButton(ctx, shadow, "确认")
+		visible, err := visibleButton(ctx, shadow, w.buttonSelector, w.confirmButtonText)
 		if err != nil {
 			return false, nil
 		}
@@ -149,7 +149,7 @@ func (w *PublishWorkflow) fillMetadata(
 
 func (w *PublishWorkflow) publish(ctx context.Context, page *platform.Page) error {
 	shadow := page.Shadow(w.shadowHost)
-	clicked, err := clickVisibleButton(ctx, shadow, "发表")
+	clicked, err := clickVisibleButton(ctx, shadow, w.buttonSelector, w.publishButtonText)
 	if err != nil {
 		return err
 	}
@@ -157,19 +157,19 @@ func (w *PublishWorkflow) publish(ctx context.Context, page *platform.Page) erro
 		return errors.New("发表 button not found")
 	}
 	return w.waitFor(ctx, w.publishTimeout, func() (bool, error) {
-		return strings.Contains(page.URL(ctx), "/platform/post/list"), nil
+		return strings.Contains(page.URL(ctx), w.listPathContains), nil
 	})
 }
 
-func clickVisibleButton(ctx context.Context, shadow *platform.Region, text string) (bool, error) {
+func clickVisibleButton(ctx context.Context, shadow *platform.Region, selector, text string) (bool, error) {
 	raw, err := shadow.Eval(ctx, fmt.Sprintf(`(() => {
 		const visible = (el) => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
-		const candidates = [...this.querySelectorAll('button, [role="button"]')]
+		const candidates = [...this.querySelectorAll(%q)]
 			.filter((el) => visible(el) && (el.innerText || '').trim() === %q);
 		if (!candidates.length) return false;
 		candidates[candidates.length - 1].click();
 		return true;
-	})()`, text))
+	})()`, selector, text))
 	if err != nil {
 		return false, err
 	}
@@ -177,15 +177,15 @@ func clickVisibleButton(ctx context.Context, shadow *platform.Region, text strin
 	return ok && clicked, nil
 }
 
-func clickVisibleText(ctx context.Context, shadow *platform.Region, text string) (bool, error) {
+func clickVisibleText(ctx context.Context, shadow *platform.Region, selector, text string) (bool, error) {
 	raw, err := shadow.Eval(ctx, fmt.Sprintf(`(() => {
 		const visible = (el) => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
-		const candidates = [...this.querySelectorAll('*')]
+		const candidates = [...this.querySelectorAll(%q)]
 			.filter((el) => visible(el) && (el.innerText || '').trim() === %q);
 		if (!candidates.length) return false;
 		candidates[candidates.length - 1].click();
 		return true;
-	})()`, text))
+	})()`, selector, text))
 	if err != nil {
 		return false, err
 	}
@@ -193,12 +193,12 @@ func clickVisibleText(ctx context.Context, shadow *platform.Region, text string)
 	return ok && clicked, nil
 }
 
-func visibleButton(ctx context.Context, shadow *platform.Region, text string) (bool, error) {
+func visibleButton(ctx context.Context, shadow *platform.Region, selector, text string) (bool, error) {
 	raw, err := shadow.Eval(ctx, fmt.Sprintf(`(() => {
 		const visible = (el) => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
-		return [...this.querySelectorAll('button, [role="button"]')]
+		return [...this.querySelectorAll(%q)]
 			.some((el) => visible(el) && (el.innerText || '').trim() === %q);
-	})()`, text))
+	})()`, selector, text))
 	if err != nil {
 		return false, err
 	}
@@ -206,15 +206,15 @@ func visibleButton(ctx context.Context, shadow *platform.Region, text string) (b
 	return ok && visible, nil
 }
 
-func visibleButtonReady(ctx context.Context, shadow *platform.Region, text string) (bool, error) {
+func visibleButtonReady(ctx context.Context, shadow *platform.Region, selector, text string) (bool, error) {
 	raw, err := shadow.Eval(ctx, fmt.Sprintf(`(() => {
 		const visible = (el) => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
-		const button = [...this.querySelectorAll('button, [role="button"]')]
+		const button = [...this.querySelectorAll(%q)]
 			.find((el) => visible(el) && (el.innerText || '').trim() === %q);
 		if (!button) return false;
 		const cls = button.className && button.className.toString ? button.className.toString() : '';
 		return !button.disabled && !cls.includes('disabled');
-	})()`, text))
+	})()`, selector, text))
 	if err != nil {
 		return false, err
 	}

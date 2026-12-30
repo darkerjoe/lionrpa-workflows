@@ -23,15 +23,170 @@ import (
 )
 
 const (
-	defaultChannelName   = "web"
-	defaultContentURL    = "https://channels.weixin.qq.com/platform/post/list"
-	defaultLoginURL      = "https://channels.weixin.qq.com/login.html"
-	defaultShadowHost    = "wujie-app"
-	defaultItemSelector  = "[data-video-item]"
-	defaultTitleSelector = "[data-video-title]"
-	defaultMaxItems      = 20
-	maxAllowedItems      = 100
+	defaultChannelName          = "web"
+	defaultContentURL           = "https://channels.weixin.qq.com/platform/post/list"
+	defaultLoginURL             = "https://channels.weixin.qq.com/login.html"
+	defaultShadowHost           = "wujie-app"
+	defaultItemSelector         = "[data-video-item]"
+	defaultTitleSelector        = "[data-video-title]"
+	defaultPlatformIDAttribute  = "data-video-id"
+	defaultStatusAttribute      = "data-status"
+	defaultPublishedAtAttribute = "data-published-at"
+	defaultLinkSelector         = "a"
+	defaultImageSelector        = "img"
+	defaultMetricSelector       = "[data-metric]"
+	defaultMetricNameAttribute  = "data-metric"
+	defaultMetricValueAttribute = "data-value"
+	defaultPlatformPathContains = "/platform"
+	defaultLoginPathContains    = "/login"
+	defaultMaxItems             = 20
+	maxAllowedItems             = 100
 )
+
+// Options configures the 视频号 crawl workflow. Zero values use safe defaults.
+type Options struct {
+	ChannelName          string
+	ContentURL           string
+	LoginURL             string
+	ShadowHost           string
+	ItemSelector         string
+	TitleSelector        string
+	PlatformIDAttribute  string
+	StatusAttribute      string
+	PublishedAtAttribute string
+	LinkSelector         string
+	ImageSelector        string
+	MetricSelector       string
+	MetricNameAttribute  string
+	MetricValueAttribute string
+	PlatformPathContains string
+	LoginPathContains    string
+	UITimeout            time.Duration
+	LoginWait            time.Duration
+	PollInterval         time.Duration
+	DefaultMaxItems      int
+	MaxAllowedItems      int
+}
+
+// DefaultOptions returns the built-in production defaults. Application
+// startup should load a config file and override them as needed.
+func DefaultOptions() Options {
+	return Options{
+		ChannelName:          defaultChannelName,
+		ContentURL:           defaultContentURL,
+		LoginURL:             defaultLoginURL,
+		ShadowHost:           defaultShadowHost,
+		ItemSelector:         defaultItemSelector,
+		TitleSelector:        defaultTitleSelector,
+		PlatformIDAttribute:  defaultPlatformIDAttribute,
+		StatusAttribute:      defaultStatusAttribute,
+		PublishedAtAttribute: defaultPublishedAtAttribute,
+		LinkSelector:         defaultLinkSelector,
+		ImageSelector:        defaultImageSelector,
+		MetricSelector:       defaultMetricSelector,
+		MetricNameAttribute:  defaultMetricNameAttribute,
+		MetricValueAttribute: defaultMetricValueAttribute,
+		PlatformPathContains: defaultPlatformPathContains,
+		LoginPathContains:    defaultLoginPathContains,
+		UITimeout:            30 * time.Second,
+		LoginWait:            2 * time.Minute,
+		PollInterval:         500 * time.Millisecond,
+		DefaultMaxItems:      defaultMaxItems,
+		MaxAllowedItems:      maxAllowedItems,
+	}
+}
+
+func (o Options) withDefaults() Options {
+	defaults := DefaultOptions()
+	if o.ChannelName == "" {
+		o.ChannelName = defaults.ChannelName
+	}
+	if o.ContentURL == "" {
+		o.ContentURL = defaults.ContentURL
+	}
+	if o.LoginURL == "" {
+		o.LoginURL = defaults.LoginURL
+	}
+	if o.ShadowHost == "" {
+		o.ShadowHost = defaults.ShadowHost
+	}
+	if o.ItemSelector == "" {
+		o.ItemSelector = defaults.ItemSelector
+	}
+	if o.TitleSelector == "" {
+		o.TitleSelector = defaults.TitleSelector
+	}
+	if o.PlatformIDAttribute == "" {
+		o.PlatformIDAttribute = defaults.PlatformIDAttribute
+	}
+	if o.StatusAttribute == "" {
+		o.StatusAttribute = defaults.StatusAttribute
+	}
+	if o.PublishedAtAttribute == "" {
+		o.PublishedAtAttribute = defaults.PublishedAtAttribute
+	}
+	if o.LinkSelector == "" {
+		o.LinkSelector = defaults.LinkSelector
+	}
+	if o.ImageSelector == "" {
+		o.ImageSelector = defaults.ImageSelector
+	}
+	if o.MetricSelector == "" {
+		o.MetricSelector = defaults.MetricSelector
+	}
+	if o.MetricNameAttribute == "" {
+		o.MetricNameAttribute = defaults.MetricNameAttribute
+	}
+	if o.MetricValueAttribute == "" {
+		o.MetricValueAttribute = defaults.MetricValueAttribute
+	}
+	if o.PlatformPathContains == "" {
+		o.PlatformPathContains = defaults.PlatformPathContains
+	}
+	if o.LoginPathContains == "" {
+		o.LoginPathContains = defaults.LoginPathContains
+	}
+	if o.UITimeout <= 0 {
+		o.UITimeout = defaults.UITimeout
+	}
+	if o.LoginWait <= 0 {
+		o.LoginWait = defaults.LoginWait
+	}
+	if o.PollInterval <= 0 {
+		o.PollInterval = defaults.PollInterval
+	}
+	if o.DefaultMaxItems == 0 {
+		o.DefaultMaxItems = defaults.DefaultMaxItems
+	}
+	if o.MaxAllowedItems == 0 {
+		o.MaxAllowedItems = defaults.MaxAllowedItems
+	}
+	return o
+}
+
+func (o Options) validateRaw() error {
+	if o.UITimeout < 0 || o.LoginWait < 0 || o.PollInterval < 0 || o.DefaultMaxItems < 0 || o.MaxAllowedItems < 0 {
+		return errors.New("crawl: timeout and max_items options must not be negative")
+	}
+	return nil
+}
+
+func (o Options) validate() error {
+	if o.ChannelName == "" || o.ContentURL == "" || o.LoginURL == "" || o.ShadowHost == "" ||
+		o.ItemSelector == "" || o.TitleSelector == "" || o.PlatformIDAttribute == "" ||
+		o.StatusAttribute == "" || o.PublishedAtAttribute == "" || o.LinkSelector == "" ||
+		o.ImageSelector == "" || o.MetricSelector == "" || o.MetricNameAttribute == "" ||
+		o.MetricValueAttribute == "" || o.PlatformPathContains == "" || o.LoginPathContains == "" {
+		return errors.New("crawl: channel/url/selector options must not be empty")
+	}
+	if o.UITimeout <= 0 || o.LoginWait <= 0 || o.PollInterval <= 0 {
+		return errors.New("crawl: timeout options must be positive")
+	}
+	if o.DefaultMaxItems <= 0 || o.MaxAllowedItems <= 0 || o.DefaultMaxItems > o.MaxAllowedItems {
+		return errors.New("crawl: max_items options are invalid")
+	}
+	return nil
+}
 
 // CrawlWorkflow reads the authenticated 视频号助手 published-video list.
 // It is intentionally read-only and limited by max_items.
@@ -42,8 +197,21 @@ type CrawlWorkflow struct {
 	loginURL   string
 	shadowHost string
 
-	itemSelector  string
-	titleSelector string
+	itemSelector         string
+	titleSelector        string
+	platformIDAttribute  string
+	statusAttribute      string
+	publishedAtAttribute string
+	linkSelector         string
+	imageSelector        string
+	metricSelector       string
+	metricNameAttribute  string
+	metricValueAttribute string
+	platformPathContains string
+	loginPathContains    string
+
+	defaultMaxItems int
+	maxAllowedItems int
 
 	uiTimeout    time.Duration
 	loginWait    time.Duration
@@ -52,16 +220,44 @@ type CrawlWorkflow struct {
 
 // New returns the first read-only crawl workflow with production defaults.
 func New() *CrawlWorkflow {
+	return newCrawlWorkflow(DefaultOptions())
+}
+
+// NewWithOptions validates and builds the workflow from explicit configuration.
+func NewWithOptions(opts Options) (*CrawlWorkflow, error) {
+	if err := opts.validateRaw(); err != nil {
+		return nil, err
+	}
+	opts = opts.withDefaults()
+	if err := opts.validate(); err != nil {
+		return nil, err
+	}
+	return newCrawlWorkflow(opts), nil
+}
+
+func newCrawlWorkflow(opts Options) *CrawlWorkflow {
 	return &CrawlWorkflow{
-		channelName:   defaultChannelName,
-		contentURL:    defaultContentURL,
-		loginURL:      defaultLoginURL,
-		shadowHost:    defaultShadowHost,
-		itemSelector:  defaultItemSelector,
-		titleSelector: defaultTitleSelector,
-		uiTimeout:     30 * time.Second,
-		loginWait:     2 * time.Minute,
-		pollInterval:  500 * time.Millisecond,
+		channelName:          opts.ChannelName,
+		contentURL:           opts.ContentURL,
+		loginURL:             opts.LoginURL,
+		shadowHost:           opts.ShadowHost,
+		itemSelector:         opts.ItemSelector,
+		titleSelector:        opts.TitleSelector,
+		platformIDAttribute:  opts.PlatformIDAttribute,
+		statusAttribute:      opts.StatusAttribute,
+		publishedAtAttribute: opts.PublishedAtAttribute,
+		linkSelector:         opts.LinkSelector,
+		imageSelector:        opts.ImageSelector,
+		metricSelector:       opts.MetricSelector,
+		metricNameAttribute:  opts.MetricNameAttribute,
+		metricValueAttribute: opts.MetricValueAttribute,
+		platformPathContains: opts.PlatformPathContains,
+		loginPathContains:    opts.LoginPathContains,
+		defaultMaxItems:      opts.DefaultMaxItems,
+		maxAllowedItems:      opts.MaxAllowedItems,
+		uiTimeout:            opts.UITimeout,
+		loginWait:            opts.LoginWait,
+		pollInterval:         opts.PollInterval,
 	}
 }
 
@@ -69,7 +265,7 @@ func New() *CrawlWorkflow {
 func (w *CrawlWorkflow) Name() string { return "wechat.videos.crawl" }
 
 // Version returns the workflow version.
-func (w *CrawlWorkflow) Version() string { return "0.2.0" }
+func (w *CrawlWorkflow) Version() string { return "0.3.0" }
 
 // Description explains what the workflow does.
 func (w *CrawlWorkflow) Description() string {
@@ -105,10 +301,10 @@ func (w *CrawlWorkflow) Run(
 	}
 	maxItems := input.MaxItems
 	if maxItems == 0 {
-		maxItems = defaultMaxItems
+		maxItems = w.defaultMaxItems
 	}
-	if maxItems < 0 || maxItems > maxAllowedItems {
-		return failed(fmt.Errorf("max_items must be between 1 and %d", maxAllowedItems))
+	if maxItems < 0 || maxItems > w.maxAllowedItems {
+		return failed(fmt.Errorf("max_items must be between 1 and %d", w.maxAllowedItems))
 	}
 	input.AccountID = strings.TrimSpace(input.AccountID)
 	if input.AccountID == "" {
@@ -141,9 +337,17 @@ func (w *CrawlWorkflow) Run(
 		return failed(fmt.Errorf("open content list: %w", err))
 	}
 	internalItems, err := platform.ListVideos(ctx, page, platform.ListOptions{
-		ShadowHost:    w.shadowHost,
-		ItemSelector:  w.itemSelector,
-		TitleSelector: w.titleSelector,
+		ShadowHost:           w.shadowHost,
+		ItemSelector:         w.itemSelector,
+		TitleSelector:        w.titleSelector,
+		PlatformIDAttribute:  w.platformIDAttribute,
+		StatusAttribute:      w.statusAttribute,
+		PublishedAtAttribute: w.publishedAtAttribute,
+		LinkSelector:         w.linkSelector,
+		ImageSelector:        w.imageSelector,
+		MetricSelector:       w.metricSelector,
+		MetricNameAttribute:  w.metricNameAttribute,
+		MetricValueAttribute: w.metricValueAttribute,
 	})
 	if err != nil {
 		return failed(err)
@@ -191,13 +395,13 @@ func (w *CrawlWorkflow) Run(
 
 func (w *CrawlWorkflow) isContentReady(ctx context.Context, page *platform.Page) bool {
 	current := page.URL(ctx)
-	if !strings.Contains(current, "/platform") || strings.Contains(current, "/login") {
+	if !strings.Contains(current, w.platformPathContains) || strings.Contains(current, w.loginPathContains) {
 		return false
 	}
-	raw, err := page.Eval(ctx, `(() => {
-		const host = document.querySelector('wujie-app');
+	raw, err := page.Eval(ctx, fmt.Sprintf(`(() => {
+		const host = document.querySelector(%q);
 		return !!(host && host.shadowRoot);
-	})()`)
+	})()`, w.shadowHost))
 	if err != nil {
 		return false
 	}

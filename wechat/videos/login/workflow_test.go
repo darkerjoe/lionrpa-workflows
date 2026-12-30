@@ -42,6 +42,22 @@ func TestLoginMetadata(t *testing.T) {
 	}
 }
 
+func TestNewWithOptionsOverridesDefaults(t *testing.T) {
+	wf, err := NewWithOptions(Options{
+		HomeURL:   "https://example.test/login",
+		LoginWait: 5 * time.Second,
+	})
+	if err != nil {
+		t.Fatalf("NewWithOptions: %v", err)
+	}
+	if wf.homeURL != "https://example.test/login" || wf.loginWait != 5*time.Second || wf.channelName != "web" {
+		t.Fatalf("workflow = %+v", wf)
+	}
+	if _, err := NewWithOptions(Options{LoginWait: -time.Second}); err == nil {
+		t.Fatal("NewWithOptions with negative timeout succeeded")
+	}
+}
+
 func TestLoginRejectsInvalidInput(t *testing.T) {
 	wf := New()
 	for _, input := range [][]byte{[]byte(`{`), []byte(`{}`), []byte(`{"account_id":" "}`)} {

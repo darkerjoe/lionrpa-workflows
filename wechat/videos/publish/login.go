@@ -23,15 +23,26 @@ func (w *PublishWorkflow) ensureLoggedIn(
 	page *platform.Page,
 ) (*human.Request, error) {
 	return platform.EnsureLoggedIn(ctx, env, page, platform.LoginOptions{
-		HomeURL:      w.homeURL,
-		LoginURL:     w.loginURL,
-		UITimeout:    w.uiTimeout,
-		LoginWait:    w.loginWait,
-		PollInterval: w.pollInterval,
-		CheckLogin:   platform.VideoAssistantLoggedIn,
+		HomeURL:           w.homeURL,
+		LoginURL:          w.loginURL,
+		LoginPathContains: w.loginPathContains,
+		UITimeout:         w.uiTimeout,
+		LoginWait:         w.loginWait,
+		PollInterval:      w.pollInterval,
+		CheckLogin:        w.loginCheck(),
 	})
 }
 
 func (w *PublishWorkflow) isLoggedIn(ctx context.Context, page *platform.Page) bool {
-	return platform.VideoAssistantLoggedIn(ctx, page)
+	return w.loginCheck()(ctx, page)
+}
+
+func (w *PublishWorkflow) loginCheck() func(context.Context, *platform.Page) bool {
+	return platform.VideoAssistantLoginCheck(platform.LoginMarkerOptions{
+		ShadowHost:           w.shadowHost,
+		ButtonSelector:       w.loginButtonSelector,
+		ButtonText:           w.loginButtonText,
+		PlatformPathContains: w.platformPathContains,
+		LoginPathContains:    w.loginPathContains,
+	})
 }

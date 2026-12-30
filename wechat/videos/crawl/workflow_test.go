@@ -42,6 +42,23 @@ func TestCrawlMetadata(t *testing.T) {
 	}
 }
 
+func TestNewWithOptionsOverridesDefaults(t *testing.T) {
+	wf, err := NewWithOptions(Options{
+		ContentURL:      "https://example.test/list",
+		DefaultMaxItems: 5,
+		MaxAllowedItems: 10,
+	})
+	if err != nil {
+		t.Fatalf("NewWithOptions: %v", err)
+	}
+	if wf.contentURL != "https://example.test/list" || wf.defaultMaxItems != 5 || wf.maxAllowedItems != 10 {
+		t.Fatalf("workflow = %+v", wf)
+	}
+	if _, err := NewWithOptions(Options{DefaultMaxItems: 20, MaxAllowedItems: 10}); err == nil {
+		t.Fatal("NewWithOptions with invalid max_items succeeded")
+	}
+}
+
 func TestCrawlRejectsInvalidInput(t *testing.T) {
 	wf := New()
 	cases := [][]byte{

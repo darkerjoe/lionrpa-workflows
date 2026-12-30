@@ -14,6 +14,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -22,6 +23,14 @@ import (
 )
 
 const loginPrompt = "请在可见的 Chrome 窗口中使用微信扫描二维码，完成登录后确认；如果使用 Headless 模式，请扫描提示中的登录页截图。"
+
+const (
+	defaultShadowHost          = "wujie-app"
+	defaultPlatformPathMarker  = "/platform"
+	defaultLoginPathMarker     = "/login"
+	defaultLoginButtonSelector = "button"
+	defaultLoginButtonText     = "发表视频"
+)
 
 // LoginRequestData is stored in human.Request.Data for QR login.
 type LoginRequestData struct {
@@ -32,12 +41,22 @@ type LoginRequestData struct {
 
 // LoginOptions configures EnsureLoggedIn.
 type LoginOptions struct {
-	HomeURL      string
-	LoginURL     string
-	UITimeout    time.Duration
-	LoginWait    time.Duration
-	PollInterval time.Duration
-	CheckLogin   func(context.Context, *Page) bool
+	HomeURL           string
+	LoginURL          string
+	LoginPathContains string
+	UITimeout         time.Duration
+	LoginWait         time.Duration
+	PollInterval      time.Duration
+	CheckLogin        func(context.Context, *Page) bool
+}
+
+// LoginMarkerOptions configures the 视频号助手 logged-in marker check.
+type LoginMarkerOptions struct {
+	ShadowHost           string
+	ButtonSelector       string
+	ButtonText           string
+	PlatformPathContains string
+	LoginPathContains    string
 }
 
 // EnsureLoggedIn checks login on HomeURL and requests human QR login when needed.
@@ -50,6 +69,10 @@ func EnsureLoggedIn(
 	if opts.CheckLogin == nil {
 		return nil, errors.New("platform: CheckLogin is required")
 	}
+	loginPathContains := opts.LoginPathContains
+	if loginPathContains == "" {
+		loginPathContains = defaultLoginPathMarker
+	}
 	if err := page.Navigate(ctx, opts.HomeURL); err != nil {
 		return nil, err
 	}
@@ -61,7 +84,7 @@ func EnsureLoggedIn(
 		if opts.CheckLogin(ctx, page) {
 			return true, nil
 		}
-		return strings.Contains(page.URL(ctx), "/login"), nil
+		return strings.Contains(page.URL(ctx), loginPathContains), nil
 	}); err != nil && ctx.Err() != nil {
 		return nil, ctx.Err()
 	}
@@ -101,24 +124,47 @@ func EnsureLoggedIn(
 	return newLoginRequest(page.URL(ctx), nil), nil
 }
 
-// VideoAssistantLoggedIn checks the 视频号助手 logged-in marker.
+// VideoAssistantLoggedIn checks the default 视频号助手 logged-in marker.
 func VideoAssistantLoggedIn(ctx context.Context, page *Page) bool {
-	current := page.URL(ctx)
-	if !strings.Contains(current, "/platform") || strings.Contains(current, "/login") {
-		return false
+	return VideoAssistantLoginCheck(LoginMarkerOptions{})(ctx, page)
+}
+
+// VideoAssistantLoginCheck builds a login-marker check from explicit selectors
+// and URL path markers.
+func VideoAssistantLoginCheck(opts LoginMarkerOptions) func(context.Context, *Page) bool {
+	if opts.ShadowHost == "" {
+		opts.ShadowHost = defaultShadowHost
 	}
-	raw, err := page.Eval(ctx, `(() => {
-		const host = document.querySelector('wujie-app');
-		if (!host || !host.shadowRoot) return false;
-		const button = [...host.shadowRoot.querySelectorAll('button')]
-			.find((el) => (el.innerText || '').includes('发表视频'));
-		return !!button;
-	})()`)
-	if err != nil {
-		return false
+	if opts.ButtonSelector == "" {
+		opts.ButtonSelector = defaultLoginButtonSelector
 	}
-	loggedIn, ok := raw.(bool)
-	return ok && loggedIn
+	if opts.ButtonText == "" {
+		opts.ButtonText = defaultLoginButtonText
+	}
+	if opts.PlatformPathContains == "" {
+		opts.PlatformPathContains = defaultPlatformPathMarker
+	}
+	if opts.LoginPathContains == "" {
+		opts.LoginPathContains = defaultLoginPathMarker
+	}
+	return func(ctx context.Context, page *Page) bool {
+		current := page.URL(ctx)
+		if !strings.Contains(current, opts.PlatformPathContains) || strings.Contains(current, opts.LoginPathContains) {
+			return false
+		}
+		raw, err := page.Eval(ctx, fmt.Sprintf(`(() => {
+			const host = document.querySelector(%q);
+			if (!host || !host.shadowRoot) return false;
+			const button = [...host.shadowRoot.querySelectorAll(%q)]
+				.find((el) => (el.innerText || '').includes(%q));
+			return !!button;
+		})()`, opts.ShadowHost, opts.ButtonSelector, opts.ButtonText))
+		if err != nil {
+			return false
+		}
+		loggedIn, ok := raw.(bool)
+		return ok && loggedIn
+	}
 }
 
 func newLoginRequest(url string, screenshot []byte) *human.Request {

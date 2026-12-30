@@ -23,10 +23,105 @@ import (
 )
 
 const (
-	defaultChannelName = "web"
-	defaultHomeURL     = "https://channels.weixin.qq.com/platform"
-	defaultLoginURL    = "https://channels.weixin.qq.com/login.html"
+	defaultChannelName          = "web"
+	defaultHomeURL              = "https://channels.weixin.qq.com/platform"
+	defaultLoginURL             = "https://channels.weixin.qq.com/login.html"
+	defaultShadowHost           = "wujie-app"
+	defaultPlatformPathContains = "/platform"
+	defaultLoginPathContains    = "/login"
+	defaultLoginButtonSelector  = "button"
+	defaultLoginButtonText      = "发表视频"
 )
+
+// Options configures the 视频号 login workflow. Zero values use safe defaults.
+type Options struct {
+	ChannelName          string
+	HomeURL              string
+	LoginURL             string
+	ShadowHost           string
+	LoginButtonSelector  string
+	LoginButtonText      string
+	PlatformPathContains string
+	LoginPathContains    string
+	UITimeout            time.Duration
+	LoginWait            time.Duration
+	PollInterval         time.Duration
+}
+
+// DefaultOptions returns the built-in production defaults. Application
+// startup should load a config file and override them as needed.
+func DefaultOptions() Options {
+	return Options{
+		ChannelName:          defaultChannelName,
+		HomeURL:              defaultHomeURL,
+		LoginURL:             defaultLoginURL,
+		ShadowHost:           defaultShadowHost,
+		LoginButtonSelector:  defaultLoginButtonSelector,
+		LoginButtonText:      defaultLoginButtonText,
+		PlatformPathContains: defaultPlatformPathContains,
+		LoginPathContains:    defaultLoginPathContains,
+		UITimeout:            30 * time.Second,
+		LoginWait:            2 * time.Minute,
+		PollInterval:         500 * time.Millisecond,
+	}
+}
+
+func (o Options) withDefaults() Options {
+	defaults := DefaultOptions()
+	if o.ChannelName == "" {
+		o.ChannelName = defaults.ChannelName
+	}
+	if o.HomeURL == "" {
+		o.HomeURL = defaults.HomeURL
+	}
+	if o.LoginURL == "" {
+		o.LoginURL = defaults.LoginURL
+	}
+	if o.ShadowHost == "" {
+		o.ShadowHost = defaults.ShadowHost
+	}
+	if o.LoginButtonSelector == "" {
+		o.LoginButtonSelector = defaults.LoginButtonSelector
+	}
+	if o.LoginButtonText == "" {
+		o.LoginButtonText = defaults.LoginButtonText
+	}
+	if o.PlatformPathContains == "" {
+		o.PlatformPathContains = defaults.PlatformPathContains
+	}
+	if o.LoginPathContains == "" {
+		o.LoginPathContains = defaults.LoginPathContains
+	}
+	if o.UITimeout <= 0 {
+		o.UITimeout = defaults.UITimeout
+	}
+	if o.LoginWait <= 0 {
+		o.LoginWait = defaults.LoginWait
+	}
+	if o.PollInterval <= 0 {
+		o.PollInterval = defaults.PollInterval
+	}
+	return o
+}
+
+func (o Options) validateRaw() error {
+	if o.UITimeout < 0 || o.LoginWait < 0 || o.PollInterval < 0 {
+		return errors.New("login: timeout options must not be negative")
+	}
+	return nil
+}
+
+func (o Options) validate() error {
+	if o.ChannelName == "" || o.HomeURL == "" || o.LoginURL == "" || o.ShadowHost == "" ||
+		o.LoginButtonSelector == "" || o.LoginButtonText == "" ||
+		o.PlatformPathContains == "" || o.LoginPathContains == "" {
+		return errors.New("login: channel/url/selector/label options must not be empty")
+	}
+	if o.UITimeout <= 0 || o.LoginWait <= 0 || o.PollInterval <= 0 {
+		return errors.New("login: timeout options must be positive")
+	}
+	return nil
+}
 
 // LoginWorkflow verifies the 视频号助手 login state. If a human handler is
 // configured, it can complete QR login; without one it returns NeedsHuman.
@@ -36,6 +131,12 @@ type LoginWorkflow struct {
 	homeURL  string
 	loginURL string
 
+	shadowHost           string
+	loginButtonSelector  string
+	loginButtonText      string
+	platformPathContains string
+	loginPathContains    string
+
 	uiTimeout    time.Duration
 	loginWait    time.Duration
 	pollInterval time.Duration
@@ -43,13 +144,34 @@ type LoginWorkflow struct {
 
 // New returns the login-check workflow with production platform settings.
 func New() *LoginWorkflow {
+	return newLoginWorkflow(DefaultOptions())
+}
+
+// NewWithOptions validates and builds the workflow from explicit configuration.
+func NewWithOptions(opts Options) (*LoginWorkflow, error) {
+	if err := opts.validateRaw(); err != nil {
+		return nil, err
+	}
+	opts = opts.withDefaults()
+	if err := opts.validate(); err != nil {
+		return nil, err
+	}
+	return newLoginWorkflow(opts), nil
+}
+
+func newLoginWorkflow(opts Options) *LoginWorkflow {
 	return &LoginWorkflow{
-		channelName:  defaultChannelName,
-		homeURL:      defaultHomeURL,
-		loginURL:     defaultLoginURL,
-		uiTimeout:    30 * time.Second,
-		loginWait:    2 * time.Minute,
-		pollInterval: 500 * time.Millisecond,
+		channelName:          opts.ChannelName,
+		homeURL:              opts.HomeURL,
+		loginURL:             opts.LoginURL,
+		shadowHost:           opts.ShadowHost,
+		loginButtonSelector:  opts.LoginButtonSelector,
+		loginButtonText:      opts.LoginButtonText,
+		platformPathContains: opts.PlatformPathContains,
+		loginPathContains:    opts.LoginPathContains,
+		uiTimeout:            opts.UITimeout,
+		loginWait:            opts.LoginWait,
+		pollInterval:         opts.PollInterval,
 	}
 }
 
@@ -57,7 +179,7 @@ func New() *LoginWorkflow {
 func (w *LoginWorkflow) Name() string { return "wechat.videos.login" }
 
 // Version returns the workflow version.
-func (w *LoginWorkflow) Version() string { return "0.1.0" }
+func (w *LoginWorkflow) Version() string { return "0.2.0" }
 
 // Description explains what the workflow does.
 func (w *LoginWorkflow) Description() string {
@@ -104,12 +226,19 @@ func (w *LoginWorkflow) Run(
 
 	page := platform.NewPage(session)
 	pending, err := platform.EnsureLoggedIn(ctx, env, page, platform.LoginOptions{
-		HomeURL:      w.homeURL,
-		LoginURL:     w.loginURL,
-		UITimeout:    w.uiTimeout,
-		LoginWait:    w.loginWait,
-		PollInterval: w.pollInterval,
-		CheckLogin:   platform.VideoAssistantLoggedIn,
+		HomeURL:           w.homeURL,
+		LoginURL:          w.loginURL,
+		LoginPathContains: w.loginPathContains,
+		UITimeout:         w.uiTimeout,
+		LoginWait:         w.loginWait,
+		PollInterval:      w.pollInterval,
+		CheckLogin: platform.VideoAssistantLoginCheck(platform.LoginMarkerOptions{
+			ShadowHost:           w.shadowHost,
+			ButtonSelector:       w.loginButtonSelector,
+			ButtonText:           w.loginButtonText,
+			PlatformPathContains: w.platformPathContains,
+			LoginPathContains:    w.loginPathContains,
+		}),
 	})
 	if err != nil {
 		return failed(err)

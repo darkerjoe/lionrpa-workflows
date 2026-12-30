@@ -1,5 +1,12 @@
 # 变更记录
 
+## 0.6.0 - 2026-12-30
+
+- publish/crawl/login 增加有类型 `Options` 与 `NewWithOptions`，所有 URL、selector、超时与 crawl 数量上限可配置；
+- 新增 `wechat/config` JSON 配置加载器与 `configs/wechat.example.json`；
+- 遵循团队规范 v1.5“配置优先”；未知字段、空必填值、非正数超时/上限 fail-fast；
+- workflow 版本：publish 0.4.0、crawl 0.3.0、login 0.2.0。
+
 ## 0.4.0 - 2026-12-30
 
 - 文档统一迁出代码仓库，改由 `C:\doc-workspace\lionrpa\workflows\` 作为权威入口；

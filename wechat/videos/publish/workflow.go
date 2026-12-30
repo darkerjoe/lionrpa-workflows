@@ -25,6 +25,7 @@ import (
 )
 
 const (
+	defaultChannelName     = "web"
 	defaultHomeURL         = "https://channels.weixin.qq.com/platform"
 	defaultLoginURL        = "https://channels.weixin.qq.com/login.html"
 	defaultShadowHost      = "wujie-app"
@@ -32,7 +33,197 @@ const (
 	defaultCoverInput      = `input[type=file][accept*="image"]`
 	defaultTitleInput      = `input[placeholder="填写短标题有机会获得更多流量"]`
 	defaultDescriptionArea = ".input-editor"
+
+	defaultPlatformPathContains = "/platform"
+	defaultLoginPathContains    = "/login"
+	defaultCreatePathContains   = "/platform/post/create"
+	defaultListPathContains     = "/platform/post/list"
+	defaultLoginButtonSelector  = "button"
+	defaultLoginButtonText      = "发表视频"
+	defaultCreateButtonText     = "发表视频"
+	defaultPublishButtonText    = "发表"
+	defaultCoverEditButtonText  = "编辑"
+	defaultConfirmButtonText    = "确认"
+	defaultButtonSelector       = `button, [role="button"]`
+	defaultTextSelector         = "*"
 )
+
+// Options configures the 视频号 publish workflow. Zero values use safe defaults.
+type Options struct {
+	ChannelName     string
+	HomeURL         string
+	LoginURL        string
+	ShadowHost      string
+	VideoInput      string
+	CoverInput      string
+	TitleInput      string
+	DescriptionArea string
+
+	PlatformPathContains string
+	LoginPathContains    string
+	CreatePathContains   string
+	ListPathContains     string
+	LoginButtonSelector  string
+	LoginButtonText      string
+	CreateButtonText     string
+	PublishButtonText    string
+	CoverEditButtonText  string
+	ConfirmButtonText    string
+	ButtonSelector       string
+	TextSelector         string
+
+	LoginWait       time.Duration
+	UploadTimeout   time.Duration
+	UITimeout       time.Duration
+	PublishTimeout  time.Duration
+	BackfillTimeout time.Duration
+	CoverWait       time.Duration
+	PollInterval    time.Duration
+}
+
+// DefaultOptions returns the built-in production defaults. Application
+// startup should load a config file and override them as needed.
+func DefaultOptions() Options {
+	return Options{
+		ChannelName:          defaultChannelName,
+		HomeURL:              defaultHomeURL,
+		LoginURL:             defaultLoginURL,
+		ShadowHost:           defaultShadowHost,
+		VideoInput:           defaultVideoInput,
+		CoverInput:           defaultCoverInput,
+		TitleInput:           defaultTitleInput,
+		DescriptionArea:      defaultDescriptionArea,
+		PlatformPathContains: defaultPlatformPathContains,
+		LoginPathContains:    defaultLoginPathContains,
+		CreatePathContains:   defaultCreatePathContains,
+		ListPathContains:     defaultListPathContains,
+		LoginButtonSelector:  defaultLoginButtonSelector,
+		LoginButtonText:      defaultLoginButtonText,
+		CreateButtonText:     defaultCreateButtonText,
+		PublishButtonText:    defaultPublishButtonText,
+		CoverEditButtonText:  defaultCoverEditButtonText,
+		ConfirmButtonText:    defaultConfirmButtonText,
+		ButtonSelector:       defaultButtonSelector,
+		TextSelector:         defaultTextSelector,
+		LoginWait:            2 * time.Minute,
+		UploadTimeout:        3 * time.Minute,
+		UITimeout:            30 * time.Second,
+		PublishTimeout:       30 * time.Second,
+		BackfillTimeout:      10 * time.Second,
+		CoverWait:            8 * time.Second,
+		PollInterval:         500 * time.Millisecond,
+	}
+}
+
+func (o Options) withDefaults() Options {
+	defaults := DefaultOptions()
+	if o.ChannelName == "" {
+		o.ChannelName = defaults.ChannelName
+	}
+	if o.HomeURL == "" {
+		o.HomeURL = defaults.HomeURL
+	}
+	if o.LoginURL == "" {
+		o.LoginURL = defaults.LoginURL
+	}
+	if o.ShadowHost == "" {
+		o.ShadowHost = defaults.ShadowHost
+	}
+	if o.VideoInput == "" {
+		o.VideoInput = defaults.VideoInput
+	}
+	if o.CoverInput == "" {
+		o.CoverInput = defaults.CoverInput
+	}
+	if o.TitleInput == "" {
+		o.TitleInput = defaults.TitleInput
+	}
+	if o.DescriptionArea == "" {
+		o.DescriptionArea = defaults.DescriptionArea
+	}
+	if o.PlatformPathContains == "" {
+		o.PlatformPathContains = defaults.PlatformPathContains
+	}
+	if o.LoginPathContains == "" {
+		o.LoginPathContains = defaults.LoginPathContains
+	}
+	if o.CreatePathContains == "" {
+		o.CreatePathContains = defaults.CreatePathContains
+	}
+	if o.ListPathContains == "" {
+		o.ListPathContains = defaults.ListPathContains
+	}
+	if o.LoginButtonSelector == "" {
+		o.LoginButtonSelector = defaults.LoginButtonSelector
+	}
+	if o.LoginButtonText == "" {
+		o.LoginButtonText = defaults.LoginButtonText
+	}
+	if o.CreateButtonText == "" {
+		o.CreateButtonText = defaults.CreateButtonText
+	}
+	if o.PublishButtonText == "" {
+		o.PublishButtonText = defaults.PublishButtonText
+	}
+	if o.CoverEditButtonText == "" {
+		o.CoverEditButtonText = defaults.CoverEditButtonText
+	}
+	if o.ConfirmButtonText == "" {
+		o.ConfirmButtonText = defaults.ConfirmButtonText
+	}
+	if o.ButtonSelector == "" {
+		o.ButtonSelector = defaults.ButtonSelector
+	}
+	if o.TextSelector == "" {
+		o.TextSelector = defaults.TextSelector
+	}
+	if o.LoginWait <= 0 {
+		o.LoginWait = defaults.LoginWait
+	}
+	if o.UploadTimeout <= 0 {
+		o.UploadTimeout = defaults.UploadTimeout
+	}
+	if o.UITimeout <= 0 {
+		o.UITimeout = defaults.UITimeout
+	}
+	if o.PublishTimeout <= 0 {
+		o.PublishTimeout = defaults.PublishTimeout
+	}
+	if o.BackfillTimeout <= 0 {
+		o.BackfillTimeout = defaults.BackfillTimeout
+	}
+	if o.CoverWait <= 0 {
+		o.CoverWait = defaults.CoverWait
+	}
+	if o.PollInterval <= 0 {
+		o.PollInterval = defaults.PollInterval
+	}
+	return o
+}
+
+func (o Options) validate() error {
+	if o.ChannelName == "" || o.HomeURL == "" || o.LoginURL == "" || o.ShadowHost == "" ||
+		o.VideoInput == "" || o.CoverInput == "" || o.TitleInput == "" || o.DescriptionArea == "" ||
+		o.PlatformPathContains == "" || o.LoginPathContains == "" || o.CreatePathContains == "" ||
+		o.ListPathContains == "" || o.LoginButtonSelector == "" || o.LoginButtonText == "" ||
+		o.CreateButtonText == "" || o.PublishButtonText == "" || o.CoverEditButtonText == "" ||
+		o.ConfirmButtonText == "" || o.ButtonSelector == "" || o.TextSelector == "" {
+		return errors.New("publish: channel/url/selector/label options must not be empty")
+	}
+	if o.LoginWait <= 0 || o.UploadTimeout <= 0 || o.UITimeout <= 0 || o.PublishTimeout <= 0 ||
+		o.BackfillTimeout <= 0 || o.CoverWait <= 0 || o.PollInterval <= 0 {
+		return errors.New("publish: timeout options must be positive")
+	}
+	return nil
+}
+
+func (o Options) validateRaw() error {
+	if o.LoginWait < 0 || o.UploadTimeout < 0 || o.UITimeout < 0 || o.PublishTimeout < 0 ||
+		o.BackfillTimeout < 0 || o.CoverWait < 0 || o.PollInterval < 0 {
+		return errors.New("publish: timeout options must not be negative")
+	}
+	return nil
+}
 
 // PublishWorkflow publishes a local video to 视频号助手.
 type PublishWorkflow struct {
@@ -47,6 +238,19 @@ type PublishWorkflow struct {
 	titleInput      string
 	descriptionArea string
 
+	platformPathContains string
+	loginPathContains    string
+	createPathContains   string
+	listPathContains     string
+	loginButtonSelector  string
+	loginButtonText      string
+	createButtonText     string
+	publishButtonText    string
+	coverEditButtonText  string
+	confirmButtonText    string
+	buttonSelector       string
+	textSelector         string
+
 	loginWait       time.Duration
 	uploadTimeout   time.Duration
 	uiTimeout       time.Duration
@@ -58,22 +262,50 @@ type PublishWorkflow struct {
 
 // New returns the 视频号 publish workflow with production platform settings.
 func New() *PublishWorkflow {
+	return newPublishWorkflow(DefaultOptions())
+}
+
+// NewWithOptions validates and builds the workflow from explicit configuration.
+func NewWithOptions(opts Options) (*PublishWorkflow, error) {
+	if err := opts.validateRaw(); err != nil {
+		return nil, err
+	}
+	opts = opts.withDefaults()
+	if err := opts.validate(); err != nil {
+		return nil, err
+	}
+	return newPublishWorkflow(opts), nil
+}
+
+func newPublishWorkflow(opts Options) *PublishWorkflow {
 	return &PublishWorkflow{
-		channelName:     "web",
-		homeURL:         defaultHomeURL,
-		loginURL:        defaultLoginURL,
-		shadowHost:      defaultShadowHost,
-		videoInput:      defaultVideoInput,
-		coverInput:      defaultCoverInput,
-		titleInput:      defaultTitleInput,
-		descriptionArea: defaultDescriptionArea,
-		loginWait:       2 * time.Minute,
-		uploadTimeout:   3 * time.Minute,
-		uiTimeout:       30 * time.Second,
-		publishTimeout:  30 * time.Second,
-		backfillTimeout: 10 * time.Second,
-		coverWait:       8 * time.Second,
-		pollInterval:    500 * time.Millisecond,
+		channelName:          opts.ChannelName,
+		homeURL:              opts.HomeURL,
+		loginURL:             opts.LoginURL,
+		shadowHost:           opts.ShadowHost,
+		videoInput:           opts.VideoInput,
+		coverInput:           opts.CoverInput,
+		titleInput:           opts.TitleInput,
+		descriptionArea:      opts.DescriptionArea,
+		platformPathContains: opts.PlatformPathContains,
+		loginPathContains:    opts.LoginPathContains,
+		createPathContains:   opts.CreatePathContains,
+		listPathContains:     opts.ListPathContains,
+		loginButtonSelector:  opts.LoginButtonSelector,
+		loginButtonText:      opts.LoginButtonText,
+		createButtonText:     opts.CreateButtonText,
+		publishButtonText:    opts.PublishButtonText,
+		coverEditButtonText:  opts.CoverEditButtonText,
+		confirmButtonText:    opts.ConfirmButtonText,
+		buttonSelector:       opts.ButtonSelector,
+		textSelector:         opts.TextSelector,
+		loginWait:            opts.LoginWait,
+		uploadTimeout:        opts.UploadTimeout,
+		uiTimeout:            opts.UITimeout,
+		publishTimeout:       opts.PublishTimeout,
+		backfillTimeout:      opts.BackfillTimeout,
+		coverWait:            opts.CoverWait,
+		pollInterval:         opts.PollInterval,
 	}
 }
 
@@ -81,7 +313,7 @@ func New() *PublishWorkflow {
 func (w *PublishWorkflow) Name() string { return "wechat.videos.publish" }
 
 // Version returns the workflow version.
-func (w *PublishWorkflow) Version() string { return "0.3.0" }
+func (w *PublishWorkflow) Version() string { return "0.4.0" }
 
 // Description explains what the workflow does.
 func (w *PublishWorkflow) Description() string {
