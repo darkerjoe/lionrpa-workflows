@@ -1,5 +1,12 @@
 # 变更记录
 
+## 0.10.0 - 2026-12-30
+
+- 新增 `cmd/wechat-task-worker`：读取 RPA/WeChat 配置，注册 publish/crawl/login，运行核心 `task/worker`；支持 `-once` 与周期运行；
+- 新增 `cmd/wechat-task-enqueue`：按 workflow/input 把任务写入文件队列；
+- 使用 core `v0.7.0` 的 `tasks`、`worker` 配置段与会话/租约/重试；
+- 仍不提供任务 HTTP API、任务查询 API、跨进程 Worker 锁和 dayushijie 用户绑定。
+
 ## 0.9.0 - 2026-12-30
 
 - 新增 `wechat/accountapi` 与 `cmd/wechat-account-api`：Bearer Token 认证、账号创建/列表/查询、异步扫码登录会话与状态轮询；
