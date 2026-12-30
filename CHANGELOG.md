@@ -1,5 +1,11 @@
 # 变更记录
 
+## 0.8.0 - 2026-12-30
+
+- 新增 `cmd/wechat-account-admin`：创建账号、列出账号、通过登录 workflow 完成扫码登录；
+- 登录成功回写账号 active/last_login_at/last_verified_at；二维码临时文件退出时清理；
+- 不提供 HTTP API、用户绑定或用户认证。
+
 ## 0.7.0 - 2026-12-30
 
 - 新增 `cmd/wechat-account-keeper`：读取 RPA/WeChat 配置，装配账号文件存储、browser Profile、Web 通道、workflow、engine 和 Account Keeper；
