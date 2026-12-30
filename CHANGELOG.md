@@ -1,5 +1,27 @@
 # 变更记录
 
+## 0.20.0 - 2026-12-31
+
+- 新增 `wechat.store.select_account`：
+  - 使用已有持久 Profile 按 `external_account_id`（微信小店ID）切换业务号；
+  - 从业务号列表解析目标名称，打开店铺切换弹层并点击；
+  - 等待页面当前 `userInfo.appid` 等于目标 ID；
+  - 无需重新扫码；
+- 新增账号管理命令：
+
+```text
+wechat-account-admin select-store
+  -rpa-config ...
+  -wechat-config ...
+  -account acc-...
+  -external-account-id wx...
+```
+
+- 切换成功后把选中的业务号写入 `Account.ExternalAccountID`，并更新 `last_used_at`；
+- `wechat-task-worker` 注册 `wechat.store.accounts` 和 `wechat.store.select_account`；
+- 实测可切换到 `哆哆发好物甄选`（`wx052a502bf26ec2dd`），且账号元数据已持久化；
+- 剩余：完整业务号列表的业务侧持久化/展示、扫码选择阶段接入、store 登录/巡检自动化。
+
 ## 0.19.0 - 2026-12-31
 
 - 新增 `wechat.store.accounts` 只读 workflow：

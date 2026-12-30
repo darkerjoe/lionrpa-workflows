@@ -546,3 +546,8 @@ func (c File) MerchantsWorkflow() (*store.MerchantsWorkflow, error) {
 func (c File) AccountsWorkflow() (*store.AccountsWorkflow, error) {
 	return store.NewAccountsWithOptions(c.Store.AccountsOptions())
 }
+
+// SelectAccountWorkflow builds the persistent-profile business account switch workflow.
+func (c File) SelectAccountWorkflow() (*store.SelectAccountWorkflow, error) {
+	return store.NewSelectAccountWithOptions(c.Store.AccountsOptions())
+}

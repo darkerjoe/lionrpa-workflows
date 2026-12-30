@@ -28,8 +28,8 @@ import (
 )
 
 func TestStoreWorkflowMetadata(t *testing.T) {
-	workflows := []rpaflow.Workflow{NewLeaders(), NewLeaderProducts(), NewMerchants(), NewAccounts()}
-	want := []string{"wechat.leaders.crawl", "wechat.leader_products.crawl", "wechat.merchants.crawl", "wechat.store.accounts"}
+	workflows := []rpaflow.Workflow{NewLeaders(), NewLeaderProducts(), NewMerchants(), NewAccounts(), NewSelectAccount()}
+	want := []string{"wechat.leaders.crawl", "wechat.leader_products.crawl", "wechat.merchants.crawl", "wechat.store.accounts", "wechat.store.select_account"}
 	for i, wf := range workflows {
 		if wf.Name() != want[i] {
 			t.Fatalf("Name() = %q, want %q", wf.Name(), want[i])
@@ -44,7 +44,7 @@ func TestStoreWorkflowMetadata(t *testing.T) {
 }
 
 func TestStoreInvalidInput(t *testing.T) {
-	for _, wf := range []rpaflow.Workflow{NewLeaders(), NewLeaderProducts(), NewMerchants(), NewAccounts()} {
+	for _, wf := range []rpaflow.Workflow{NewLeaders(), NewLeaderProducts(), NewMerchants(), NewAccounts(), NewSelectAccount()} {
 		for _, input := range [][]byte{[]byte(`{`), []byte(`{}`)} {
 			if _, err := wf.Run(context.Background(), nil, input); err == nil {
 				t.Fatalf("%s.Run(%s) succeeded, want error", wf.Name(), input)

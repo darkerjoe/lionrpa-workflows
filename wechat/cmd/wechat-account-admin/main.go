@@ -56,6 +56,8 @@ func main() {
 		err = runList(os.Args[2:])
 	case "login":
 		err = runLogin(os.Args[2:])
+	case "select-store":
+		err = runSelectStore(os.Args[2:])
 	default:
 		usage()
 		os.Exit(2)
@@ -67,10 +69,11 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: wechat-account-admin <create|list|login> [flags]")
-	fmt.Fprintln(os.Stderr, "  create -rpa-config rpa.json -consumer dayushijie -label 主号")
-	fmt.Fprintln(os.Stderr, "  list   -rpa-config rpa.json")
-	fmt.Fprintln(os.Stderr, "  login  -rpa-config rpa.json -wechat-config wechat.json -account acc-...")
+	fmt.Fprintln(os.Stderr, "usage: wechat-account-admin <create|list|login|select-store> [flags]")
+	fmt.Fprintln(os.Stderr, "  create       -rpa-config rpa.json -consumer dayushijie -label 主号")
+	fmt.Fprintln(os.Stderr, "  list         -rpa-config rpa.json")
+	fmt.Fprintln(os.Stderr, "  login        -rpa-config rpa.json -wechat-config wechat.json -account acc-...")
+	fmt.Fprintln(os.Stderr, "  select-store -rpa-config rpa.json -wechat-config wechat.json -account acc-... -external-account-id wx...")
 }
 
 func runCreate(args []string) error {
@@ -261,6 +264,111 @@ func runLogin(args []string) error {
 		acct.FailureReason = "login_failed"
 		_, _ = store.Update(ctx, acct)
 		return fmt.Errorf("login check ended with status %q", result.Status)
+	}
+}
+
+func runSelectStore(args []string) error {
+	fs := flag.NewFlagSet("select-store", flag.ContinueOnError)
+	rpaConfigPath := fs.String("rpa-config", "", "path to RPA runtime JSON config")
+	wechatConfigPath := fs.String("wechat-config", "", "path to WeChat workflow JSON config")
+	accountID := fs.String("account", "", "RPA account ID")
+	externalAccountID := fs.String("external-account-id", "", "target business account ID (微信小店ID)")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if *rpaConfigPath == "" || *wechatConfigPath == "" || *accountID == "" || *externalAccountID == "" {
+		return errors.New("-rpa-config, -wechat-config, -account and -external-account-id are required")
+	}
+	rpaCfg, err := coreconfig.LoadFile(*rpaConfigPath)
+	if err != nil {
+		return err
+	}
+	wfCfg, err := config.LoadFile(*wechatConfigPath)
+	if err != nil {
+		return err
+	}
+	store, err := account.NewFileStore(rpaCfg.Account.StoreRoot)
+	if err != nil {
+		return fmt.Errorf("open account store: %w", err)
+	}
+	defer func() { _ = store.Close() }()
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	acct, err := store.Get(ctx, *accountID)
+	if err != nil {
+		return err
+	}
+	if acct.Status == account.StatusDisabled {
+		return fmt.Errorf("account %s is disabled", acct.ID)
+	}
+
+	manager, err := browser.NewManager(browser.ManagerOptions{
+		ExecutablePath:      rpaCfg.Browser.ExecutablePath,
+		AutoDownloadBrowser: rpaCfg.Browser.AutoDownloadBrowser,
+		UserDataRoot:        rpaCfg.Browser.UserDataRoot,
+		Headless:            rpaCfg.Browser.Headless,
+		NoSandbox:           rpaCfg.Browser.NoSandbox,
+		MaxWorkers:          rpaCfg.Browser.MaxWorkers,
+		IdleTimeout:         rpaCfg.Browser.IdleTimeout.Std(),
+		HealthCheckInterval: rpaCfg.Browser.HealthCheckInterval.Std(),
+		PagePoolSize:        rpaCfg.Browser.PagePoolSize,
+	})
+	if err != nil {
+		return fmt.Errorf("create browser manager: %w", err)
+	}
+	defer func() { _ = manager.Close() }()
+	locker, err := account.NewFileLocker(rpaCfg.Account.StoreRoot, account.FileLockerOptions{
+		Lease:     rpaCfg.Account.LockLease.Std(),
+		Heartbeat: rpaCfg.Account.LockHeartbeat.Std(),
+	})
+	if err != nil {
+		return fmt.Errorf("create account locker: %w", err)
+	}
+	accountManager, err := web.LoadAccounts(ctx, store, manager)
+	if err != nil {
+		return err
+	}
+	webChannel, err := web.New(manager, web.Options{Accounts: accountManager, AccountLocker: locker})
+	if err != nil {
+		return err
+	}
+	selectWorkflow, err := wfCfg.SelectAccountWorkflow()
+	if err != nil {
+		return err
+	}
+	eng, err := engine.New(engine.Options{
+		Channels:  []channel.Channel{webChannel},
+		Workflows: []rpaflow.Workflow{selectWorkflow},
+	})
+	if err != nil {
+		return err
+	}
+	input, err := json.Marshal(map[string]string{
+		"account_id":          acct.ID,
+		"external_account_id": *externalAccountID,
+	})
+	if err != nil {
+		return err
+	}
+	result, err := eng.Run(ctx, selectWorkflow.Name(), input)
+	if err != nil {
+		return err
+	}
+	switch result.Status {
+	case rpaflow.StatusSucceeded:
+		now := time.Now().UTC()
+		acct.ExternalAccountID = *externalAccountID
+		acct.LastUsedAt = &now
+		if _, err := store.Update(ctx, acct); err != nil {
+			return err
+		}
+		fmt.Printf("business account selected: %s\n", *externalAccountID)
+		fmt.Printf("account updated: %s\n", acct.ID)
+		return nil
+	case rpaflow.StatusNeedsHuman:
+		return errors.New("login state is not valid; complete QR login first")
+	default:
+		return fmt.Errorf("business account selection ended with status %q", result.Status)
 	}
 }
 

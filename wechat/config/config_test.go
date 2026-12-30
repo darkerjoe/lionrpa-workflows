@@ -78,6 +78,9 @@ func TestLoadExampleAndWorkflowBuilders(t *testing.T) {
 	if _, err := cfg.AccountsWorkflow(); err != nil {
 		t.Fatalf("AccountsWorkflow: %v", err)
 	}
+	if _, err := cfg.SelectAccountWorkflow(); err != nil {
+		t.Fatalf("SelectAccountWorkflow: %v", err)
+	}
 
 	path := filepath.Join(t.TempDir(), "wechat.json")
 	if err := os.WriteFile(path, data, 0o600); err != nil {

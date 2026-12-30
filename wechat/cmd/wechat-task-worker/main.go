@@ -140,9 +140,13 @@ func run(rpaConfigPath, wechatConfigPath string, once bool, logger *slog.Logger)
 	if err != nil {
 		return err
 	}
+	selectAccountWorkflow, err := wfCfg.SelectAccountWorkflow()
+	if err != nil {
+		return err
+	}
 	eng, err := engine.New(engine.Options{
 		Channels:  []channel.Channel{webChannel},
-		Workflows: []rpaflow.Workflow{publishWorkflow, crawlWorkflow, loginWorkflow, leadersWorkflow, leaderProductsWorkflow, merchantsWorkflow, accountsWorkflow},
+		Workflows: []rpaflow.Workflow{publishWorkflow, crawlWorkflow, loginWorkflow, leadersWorkflow, leaderProductsWorkflow, merchantsWorkflow, accountsWorkflow, selectAccountWorkflow},
 	})
 	if err != nil {
 		return err

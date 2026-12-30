@@ -95,6 +95,59 @@ type storeAccountListResponse struct {
 	} `json:"data"`
 }
 
+type storeAccount struct {
+	ID          string
+	Title       string
+	Logo        string
+	Current     bool
+	ShopType    int
+	AccountType int
+}
+
+func fetchStoreAccounts(ctx context.Context, page *platform.Page, options AccountsOptions) (string, []storeAccount, error) {
+	script := `(async () => {
+		const cookieName = __COOKIE__;
+		const headerName = __HEADER__;
+		const path = __PATH__;
+		const entry = (document.cookie || '').split('; ').find((item) => item.startsWith(cookieName + '='));
+		const token = entry ? entry.slice(cookieName.length + 1) : '';
+		if (!token) return {error: 'credential cookie not found'};
+		const current = window.__INITIAL_PINIA_DATA__?.baseStore?.initialState?.userInfo?.appid || '';
+		const response = await fetch(path, {
+			credentials: 'include',
+			headers: {[headerName]: token, Accept: 'application/json'}
+		});
+		if (!response.ok) return {error: 'HTTP ' + response.status};
+		const data = await response.json();
+		return {current: current, data: data};
+	})()`
+	script = strings.ReplaceAll(script, "__COOKIE__", fmt.Sprintf("%q", options.CredentialCookie))
+	script = strings.ReplaceAll(script, "__HEADER__", fmt.Sprintf("%q", options.CredentialHeader))
+	script = strings.ReplaceAll(script, "__PATH__", fmt.Sprintf("%q", options.SwitchListPath))
+	result, err := decodeEval[storeAccountListResponse](ctx, page, script)
+	if err != nil {
+		return "", nil, err
+	}
+	if result.Error != "" {
+		return "", nil, errors.New(result.Error)
+	}
+	if result.Data.Code != 0 {
+		return "", nil, fmt.Errorf("code %d: %s", result.Data.Code, result.Data.Msg)
+	}
+	accounts := make([]storeAccount, 0, len(result.Data.List))
+	for _, item := range result.Data.List {
+		accounts = append(accounts, storeAccount{
+			ID:          item.AppID,
+			Title:       item.Nickname,
+			Logo:        item.HeadImgURL,
+			Current:     result.Current != "" && item.AppID == result.Current,
+			ShopType:    item.ShopType,
+			AccountType: item.AccountType,
+		})
+	}
+	return result.Current, accounts, nil
+}
+
 // Run reads and returns the shop-switcher business-account list.
 func (w *AccountsWorkflow) Run(ctx context.Context, env rpaflow.Environment, raw json.RawMessage) (rpaflow.Result, error) {
 	var input accountsInput
@@ -127,44 +180,19 @@ func (w *AccountsWorkflow) Run(ctx context.Context, env rpaflow.Environment, raw
 		return failed(fmt.Errorf("store home did not load: %w", err))
 	}
 
-	script := `(async () => {
-		const cookieName = __COOKIE__;
-		const headerName = __HEADER__;
-		const path = __PATH__;
-		const entry = (document.cookie || '').split('; ').find((item) => item.startsWith(cookieName + '='));
-		const token = entry ? entry.slice(cookieName.length + 1) : '';
-		if (!token) return {error: 'credential cookie not found'};
-		const current = window.__INITIAL_PINIA_DATA__?.baseStore?.initialState?.userInfo?.appid || '';
-		const response = await fetch(path, {
-			credentials: 'include',
-			headers: {[headerName]: token, Accept: 'application/json'}
-		});
-		if (!response.ok) return {error: 'HTTP ' + response.status};
-		const data = await response.json();
-		return {current: current, data: data};
-	})()`
-	script = strings.ReplaceAll(script, "__COOKIE__", fmt.Sprintf("%q", w.options.CredentialCookie))
-	script = strings.ReplaceAll(script, "__HEADER__", fmt.Sprintf("%q", w.options.CredentialHeader))
-	script = strings.ReplaceAll(script, "__PATH__", fmt.Sprintf("%q", w.options.SwitchListPath))
-	result, err := decodeEval[storeAccountListResponse](ctx, page, script)
+	_, accounts, err := fetchStoreAccounts(ctx, page, w.options)
 	if err != nil {
 		return failed(fmt.Errorf("read shop switcher list: %w", err))
 	}
-	if result.Error != "" {
-		return failed(errors.New("store: " + result.Error))
-	}
-	if result.Data.Code != 0 {
-		return failed(fmt.Errorf("store: shop switcher list failed with code %d: %s", result.Data.Code, result.Data.Msg))
-	}
-	records := make([]map[string]any, 0, len(result.Data.List))
-	for _, item := range result.Data.List {
+	records := make([]map[string]any, 0, len(accounts))
+	for _, item := range accounts {
 		record := map[string]any{
-			"uid":     item.AppID,
-			"title":   item.Nickname,
-			"current": result.Current != "" && item.AppID == result.Current,
+			"uid":     item.ID,
+			"title":   item.Title,
+			"current": item.Current,
 		}
-		if item.HeadImgURL != "" {
-			record["logo"] = item.HeadImgURL
+		if item.Logo != "" {
+			record["logo"] = item.Logo
 		}
 		if item.ShopType != 0 {
 			record["shopType"] = item.ShopType
