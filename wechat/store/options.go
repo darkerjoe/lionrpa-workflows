@@ -128,22 +128,26 @@ func DefaultLeaderProductsOptions() LeaderProductsOptions {
 
 // MerchantsOptions configures wechat.merchants.crawl.
 type MerchantsOptions struct {
-	Common      CommonOptions
-	LoginURL    string
-	HomeURL     string
-	ProfileURL  string
-	GoodsURL    string
-	LoginCookie string
+	Common        CommonOptions
+	LoginURL      string
+	HomeURL       string
+	ProfileURL    string
+	GoodsURL      string
+	LoginCookie   string
+	GoodsPageSize int
+	MaxGoodsPages int
 }
 
 // DefaultMerchantsOptions returns defaults for the merchant workflow.
 func DefaultMerchantsOptions() MerchantsOptions {
 	return MerchantsOptions{
-		Common:      DefaultCommonOptions(),
-		LoginURL:    DefaultMerchantsLoginURL,
-		HomeURL:     DefaultMerchantsHomeURL,
-		ProfileURL:  DefaultMerchantsProfileURL,
-		GoodsURL:    DefaultMerchantsGoodsURL,
-		LoginCookie: DefaultMerchantLoginCookie,
+		Common:        DefaultCommonOptions(),
+		LoginURL:      DefaultMerchantsLoginURL,
+		HomeURL:       DefaultMerchantsHomeURL,
+		ProfileURL:    DefaultMerchantsProfileURL,
+		GoodsURL:      DefaultMerchantsGoodsURL,
+		LoginCookie:   DefaultMerchantLoginCookie,
+		GoodsPageSize: 50,
+		MaxGoodsPages: 100,
 	}
 }

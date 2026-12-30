@@ -137,11 +137,13 @@ type StoreLeaderProductsConfig struct {
 
 // StoreMerchantsConfig configures wechat.merchants.crawl.
 type StoreMerchantsConfig struct {
-	LoginURL    string `json:"login_url"`
-	HomeURL     string `json:"home_url"`
-	ProfileURL  string `json:"profile_url"`
-	GoodsURL    string `json:"goods_url"`
-	LoginCookie string `json:"login_cookie"`
+	LoginURL      string `json:"login_url"`
+	HomeURL       string `json:"home_url"`
+	ProfileURL    string `json:"profile_url"`
+	GoodsURL      string `json:"goods_url"`
+	LoginCookie   string `json:"login_cookie"`
+	GoodsPageSize int    `json:"goods_page_size"`
+	MaxGoodsPages int    `json:"max_goods_pages"`
 }
 
 // Default returns the effective default configuration.
@@ -240,11 +242,13 @@ func Default() File {
 				MaxAllowedItems: leaderProductsDefaults.MaxAllowedItems,
 			},
 			Merchants: StoreMerchantsConfig{
-				LoginURL:    merchantDefaults.LoginURL,
-				HomeURL:     merchantDefaults.HomeURL,
-				ProfileURL:  merchantDefaults.ProfileURL,
-				GoodsURL:    merchantDefaults.GoodsURL,
-				LoginCookie: merchantDefaults.LoginCookie,
+				LoginURL:      merchantDefaults.LoginURL,
+				HomeURL:       merchantDefaults.HomeURL,
+				ProfileURL:    merchantDefaults.ProfileURL,
+				GoodsURL:      merchantDefaults.GoodsURL,
+				LoginCookie:   merchantDefaults.LoginCookie,
+				GoodsPageSize: merchantDefaults.GoodsPageSize,
+				MaxGoodsPages: merchantDefaults.MaxGoodsPages,
 			},
 		},
 	}
@@ -438,12 +442,14 @@ func (c StoreConfig) LeaderProductsOptions() store.LeaderProductsOptions {
 // MerchantsOptions converts the store merchants section to workflow options.
 func (c StoreConfig) MerchantsOptions() store.MerchantsOptions {
 	return store.MerchantsOptions{
-		Common:      c.CommonOptions(),
-		LoginURL:    c.Merchants.LoginURL,
-		HomeURL:     c.Merchants.HomeURL,
-		ProfileURL:  c.Merchants.ProfileURL,
-		GoodsURL:    c.Merchants.GoodsURL,
-		LoginCookie: c.Merchants.LoginCookie,
+		Common:        c.CommonOptions(),
+		LoginURL:      c.Merchants.LoginURL,
+		HomeURL:       c.Merchants.HomeURL,
+		ProfileURL:    c.Merchants.ProfileURL,
+		GoodsURL:      c.Merchants.GoodsURL,
+		LoginCookie:   c.Merchants.LoginCookie,
+		GoodsPageSize: c.Merchants.GoodsPageSize,
+		MaxGoodsPages: c.Merchants.MaxGoodsPages,
 	}
 }
 

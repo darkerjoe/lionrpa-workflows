@@ -89,7 +89,9 @@
       "home_url": "https://store.weixin.qq.com/shop/home",
       "profile_url": "https://store.weixin.qq.com/shop/setting/profile",
       "goods_url": "https://store.weixin.qq.com/shop/goods/list",
-      "login_cookie": "biz_magic"
+      "login_cookie": "biz_magic",
+      "goods_page_size": 50,
+      "max_goods_pages": 100
     }
   }
 }

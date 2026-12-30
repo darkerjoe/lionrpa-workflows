@@ -63,7 +63,8 @@ func (o MerchantsOptions) Validate() error {
 	if err := o.Common.Validate(); err != nil {
 		return err
 	}
-	if o.LoginURL == "" || o.HomeURL == "" || o.ProfileURL == "" || o.GoodsURL == "" || o.LoginCookie == "" {
+	if o.LoginURL == "" || o.HomeURL == "" || o.ProfileURL == "" || o.GoodsURL == "" || o.LoginCookie == "" ||
+		o.GoodsPageSize <= 0 || o.MaxGoodsPages <= 0 {
 		return errInvalidOptions("merchant options are incomplete")
 	}
 	return nil
@@ -73,7 +74,7 @@ func (o MerchantsOptions) Validate() error {
 func (w *MerchantsWorkflow) Name() string { return "wechat.merchants.crawl" }
 
 // Version returns the workflow version.
-func (w *MerchantsWorkflow) Version() string { return "0.2.0" }
+func (w *MerchantsWorkflow) Version() string { return "0.3.0" }
 
 // Description explains the workflow.
 func (w *MerchantsWorkflow) Description() string {
@@ -267,6 +268,19 @@ func (w *MerchantsWorkflow) captureProfile(ctx context.Context, page *platform.P
 	return fragment
 }
 
+type goodsPageInfo struct {
+	Count       string `json:"count"`
+	PerPage     string `json:"perPage"`
+	CurrentPage string `json:"currentPage"`
+	FirstID     string `json:"firstId"`
+}
+
+type goodsRow struct {
+	ID          string `json:"id"`
+	TotalSales  string `json:"totalSales"`
+	Evaluations string `json:"evaluations"`
+}
+
 func (w *MerchantsWorkflow) captureGoods(ctx context.Context, page *platform.Page) Fragment {
 	fragment := Fragment{
 		Name:       "goods_list",
@@ -285,7 +299,7 @@ func (w *MerchantsWorkflow) captureGoods(ctx context.Context, page *platform.Pag
 		return fragment
 	}
 	var goodsText string
-	err := waitFor(ctx, w.options.Common.UITimeout, w.options.Common.PollInterval, func() (bool, error) {
+	if err := waitFor(ctx, w.options.Common.UITimeout, w.options.Common.PollInterval, func() (bool, error) {
 		text, err := shadowBodyText(ctx, page, w.options.Common.ShadowHost)
 		if err != nil {
 			return false, err
@@ -297,12 +311,10 @@ func (w *MerchantsWorkflow) captureGoods(ctx context.Context, page *platform.Pag
 			}
 		}
 		return false, nil
-	})
-	if err != nil {
+	}); err != nil {
 		fragment.Error = err.Error()
 		return fragment
 	}
-	fragment.Status = PageStatusOK
 	if match := merchantGoodsPattern.FindStringSubmatch(goodsText); len(match) == 2 {
 		if value, ok := parseCount(match[1]); ok {
 			fragment.Fields["productCount"] = value
@@ -311,7 +323,230 @@ func (w *MerchantsWorkflow) captureGoods(ctx context.Context, page *platform.Pag
 	if _, ok := fragment.Fields["productCount"]; !ok {
 		fragment.Missing = append(fragment.Missing, "productCount")
 	}
+
+	selectorPresent, _, err := w.setGoodsPageSize(ctx, page)
+	if err != nil {
+		fragment.Error = err.Error()
+		return fragment
+	}
+	if selectorPresent {
+		if err := waitFor(ctx, w.options.Common.UITimeout, w.options.Common.PollInterval, func() (bool, error) {
+			info, err := readGoodsPageInfo(ctx, page, w.options.Common.ShadowHost)
+			if err != nil {
+				return false, err
+			}
+			return strings.Contains(info.PerPage, fmt.Sprintf("%d", w.options.GoodsPageSize)), nil
+		}); err != nil {
+			fragment.Error = err.Error()
+			return fragment
+		}
+	}
+
+	info, err := readGoodsPageInfo(ctx, page, w.options.Common.ShadowHost)
+	if err != nil {
+		fragment.Error = err.Error()
+		return fragment
+	}
+	productCount, _ := parseCount(info.Count)
+	pageSize, _ := parseCount(strings.TrimSpace(strings.TrimSuffix(info.PerPage, "条/页")))
+	if pageSize <= 0 {
+		if rows, rowErr := goodsRows(ctx, page, w.options.Common.ShadowHost); rowErr == nil {
+			pageSize = len(rows)
+		}
+	}
+	if pageSize <= 0 {
+		pageSize = w.options.GoodsPageSize
+	}
+	totalPages := 0
+	if productCount > 0 {
+		totalPages = (productCount + pageSize - 1) / pageSize
+	}
+	if totalPages > w.options.MaxGoodsPages {
+		fragment.Error = fmt.Sprintf("goods pagination exceeds max_goods_pages (%d > %d)", totalPages, w.options.MaxGoodsPages)
+		return fragment
+	}
+	if productCount == 0 {
+		fragment.Status = PageStatusOK
+		fragment.Fields["singleSalesVolume"] = 0
+		fragment.Fields["singleEvaluation"] = 0
+		return fragment
+	}
+
+	maxSales := 0
+	maxEvaluation := 0
+	metricFound := false
+	pagesScanned := 0
+	for pageNo := 1; pageNo <= totalPages; pageNo++ {
+		rows, rowErr := goodsRows(ctx, page, w.options.Common.ShadowHost)
+		if rowErr != nil {
+			fragment.Error = rowErr.Error()
+			return fragment
+		}
+		if len(rows) == 0 {
+			fragment.Error = fmt.Sprintf("goods page %d has no rows", pageNo)
+			return fragment
+		}
+		for _, row := range rows {
+			if value, ok := parseCount(row.TotalSales); ok {
+				if value > maxSales {
+					maxSales = value
+				}
+				metricFound = true
+			}
+			if value, ok := parseCount(row.Evaluations); ok {
+				if value > maxEvaluation {
+					maxEvaluation = value
+				}
+				metricFound = true
+			}
+		}
+		pagesScanned = pageNo
+		if pageNo == totalPages {
+			break
+		}
+		nextPage := pageNo + 1
+		previousFirstID := info.FirstID
+		if previousFirstID == "" {
+			previousFirstID = rows[0].ID
+		}
+		if err := clickGoodsNextPage(ctx, page, w.options.Common.ShadowHost); err != nil {
+			fragment.Error = err.Error()
+			return fragment
+		}
+		if err := waitFor(ctx, w.options.Common.UITimeout, w.options.Common.PollInterval, func() (bool, error) {
+			nextInfo, err := readGoodsPageInfo(ctx, page, w.options.Common.ShadowHost)
+			if err != nil {
+				return false, err
+			}
+			return nextInfo.CurrentPage == fmt.Sprintf("%d", nextPage) && nextInfo.FirstID != previousFirstID, nil
+		}); err != nil {
+			fragment.Error = fmt.Sprintf("goods page %d did not load: %v", nextPage, err)
+			return fragment
+		}
+		info, err = readGoodsPageInfo(ctx, page, w.options.Common.ShadowHost)
+		if err != nil {
+			fragment.Error = err.Error()
+			return fragment
+		}
+	}
+	fragment.Status = PageStatusOK
+	fragment.Fields["goodsPagesScanned"] = pagesScanned
+	fragment.Fields["goodsPagesTotal"] = totalPages
+	if metricFound {
+		fragment.Fields["singleSalesVolume"] = maxSales
+		fragment.Fields["singleEvaluation"] = maxEvaluation
+	} else {
+		fragment.Missing = append(fragment.Missing, "singleSalesVolume", "singleEvaluation")
+	}
 	return fragment
+}
+
+func (w *MerchantsWorkflow) setGoodsPageSize(ctx context.Context, page *platform.Page) (selectorPresent, changed bool, err error) {
+	label := fmt.Sprintf("%d条/页", w.options.GoodsPageSize)
+	script := `(async () => {
+		const host = document.querySelector(__SHADOW_HOST__);
+		const root = host && host.shadowRoot;
+		if (!root) return {selector: false, changed: false};
+		const wrap = root.querySelector('.history_pagination_dropdown_container');
+		if (!wrap) return {selector: false, changed: false};
+		const label = __PAGE_LABEL__;
+		const value = wrap.querySelector('.weui-desktop-form__dropdown__value');
+		if (value && (value.innerText || '').includes(label)) return {selector: true, changed: false};
+		const dropdown = wrap.querySelector('.weui-desktop-form__dropdown');
+		if (!dropdown) return {selector: false, changed: false};
+		dropdown.click();
+		await new Promise((resolve) => setTimeout(resolve, 300));
+		const option = [...wrap.querySelectorAll('.weui-desktop-dropdown__list-ele')]
+			.find((el) => (el.innerText || '').includes(label));
+		if (!option) return {selector: true, changed: false};
+		option.click();
+		return {selector: true, changed: true};
+	})()`
+	script = strings.ReplaceAll(script, "__SHADOW_HOST__", fmt.Sprintf("%q", w.options.Common.ShadowHost))
+	script = strings.ReplaceAll(script, "__PAGE_LABEL__", fmt.Sprintf("%q", label))
+	result, err := decodeEval[struct {
+		Selector bool `json:"selector"`
+		Changed  bool `json:"changed"`
+	}](ctx, page, script)
+	if err != nil {
+		return false, false, err
+	}
+	return result.Selector, result.Changed, nil
+}
+
+func readGoodsPageInfo(ctx context.Context, page *platform.Page, shadowHost string) (goodsPageInfo, error) {
+	script := `(() => {
+		const host = document.querySelector(__SHADOW_HOST__);
+		const root = host && host.shadowRoot;
+		if (!root) return {count: '', perPage: '', currentPage: '', firstId: ''};
+		const body = root.querySelector('micro-app-body');
+		const text = body ? (body.innerText || '') : '';
+		const count = (text.match(/共\s*(\d+)\s*条/) || [])[1] || '';
+		const perPage = root.querySelector('.history_pagination_dropdown_container .weui-desktop-form__dropdown__value');
+		const current = root.querySelector('.weui-desktop-pagination__num_current');
+		const firstRow = root.querySelector('table.weui-desktop-table__core-table tbody tr');
+		const firstText = firstRow ? (firstRow.innerText || '') : '';
+		const firstId = (firstText.match(/ID:\s*(\d+)/) || [])[1] || '';
+		return {
+			count: count,
+			perPage: perPage ? (perPage.innerText || '').trim() : '',
+			currentPage: current ? (current.innerText || '').trim() : '',
+			firstId: firstId
+		};
+	})()`
+	script = strings.ReplaceAll(script, "__SHADOW_HOST__", fmt.Sprintf("%q", shadowHost))
+	return decodeEval[goodsPageInfo](ctx, page, script)
+}
+
+func goodsRows(ctx context.Context, page *platform.Page, shadowHost string) ([]goodsRow, error) {
+	script := `(() => {
+		const host = document.querySelector(__SHADOW_HOST__);
+		const root = host && host.shadowRoot;
+		if (!root) return [];
+		const rows = [...root.querySelectorAll('table.weui-desktop-table__core-table tbody tr')];
+		const value = (lines, label) => {
+			const index = lines.indexOf(label);
+			return index >= 0 ? (lines[index + 1] || '') : '';
+		};
+		return rows.map((row) => {
+			const text = row.innerText || '';
+			const lines = text.split('\n').map((line) => line.trim()).filter(Boolean);
+			const id = (text.match(/ID:\s*(\d+)/) || [])[1] || '';
+			return {
+				id: id,
+				totalSales: value(lines, '总销量'),
+				evaluations: value(lines, '评价')
+			};
+		});
+	})()`
+	script = strings.ReplaceAll(script, "__SHADOW_HOST__", fmt.Sprintf("%q", shadowHost))
+	rows, err := decodeEval[[]goodsRow](ctx, page, script)
+	if err != nil {
+		return nil, err
+	}
+	return rows, nil
+}
+
+func clickGoodsNextPage(ctx context.Context, page *platform.Page, shadowHost string) error {
+	script := `(() => {
+		const host = document.querySelector(__SHADOW_HOST__);
+		const root = host && host.shadowRoot;
+		if (!root) return false;
+		const next = [...root.querySelectorAll('.weui-desktop-pagination__nav a')]
+			.find((el) => (el.innerText || '').trim() === '下一页');
+		if (!next) return false;
+		next.click();
+		return true;
+	})()`
+	script = strings.ReplaceAll(script, "__SHADOW_HOST__", fmt.Sprintf("%q", shadowHost))
+	value, err := page.Eval(ctx, script)
+	if err != nil {
+		return err
+	}
+	if ok, _ := value.(bool); !ok {
+		return errors.New("store: goods next-page control not found")
+	}
+	return nil
 }
 
 func merchantCompleteness(fragments []Fragment) Completeness {

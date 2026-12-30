@@ -189,12 +189,14 @@ func TestStoreWorkflowsWithMockPages(t *testing.T) {
 		t.Fatalf("NewLeaderProductsWithOptions: %v", err)
 	}
 	merchants, err := NewMerchantsWithOptions(MerchantsOptions{
-		Common:      common,
-		LoginURL:    server.URL + "/shop/login",
-		HomeURL:     server.URL + "/shop/home",
-		ProfileURL:  server.URL + "/shop/setting/profile",
-		GoodsURL:    server.URL + "/shop/goods/list",
-		LoginCookie: "biz_magic",
+		Common:        common,
+		LoginURL:      server.URL + "/shop/login",
+		HomeURL:       server.URL + "/shop/home",
+		ProfileURL:    server.URL + "/shop/setting/profile",
+		GoodsURL:      server.URL + "/shop/goods/list",
+		LoginCookie:   "biz_magic",
+		GoodsPageSize: 50,
+		MaxGoodsPages: 100,
 	})
 	if err != nil {
 		t.Fatalf("NewMerchantsWithOptions: %v", err)
@@ -258,7 +260,7 @@ func TestStoreWorkflowsWithMockPages(t *testing.T) {
 	if err := json.Unmarshal(run(merchants.Name(), merchant.ID, map[string]string{"account_id": merchant.ID}), &merchantOutput); err != nil {
 		t.Fatalf("decode merchant output: %v", err)
 	}
-	if merchantOutput.CaptureID == "" || merchantOutput.WorkflowVersion != "0.2.0" || len(merchantOutput.Fragments) != 3 ||
+	if merchantOutput.CaptureID == "" || merchantOutput.WorkflowVersion != "0.3.0" || len(merchantOutput.Fragments) != 3 ||
 		merchantOutput.Completeness == nil || !merchantOutput.Completeness.Complete {
 		t.Fatalf("merchant metadata = %q %q fragments=%d completeness=%#v", merchantOutput.CaptureID, merchantOutput.WorkflowVersion, len(merchantOutput.Fragments), merchantOutput.Completeness)
 	}
@@ -268,7 +270,8 @@ func TestStoreWorkflowsWithMockPages(t *testing.T) {
 	merchantRecord := merchantOutput.Records[0]
 	if merchantRecord["title"] != "测试商家" || merchantRecord["experienceScore"] != "4.66" ||
 		merchantRecord["salesVolume"] != 366.0 || merchantRecord["durationText"] != "新店开张" ||
-		merchantRecord["isBrand"] != 0.0 || merchantRecord["productCount"] != 2.0 {
+		merchantRecord["isBrand"] != 0.0 || merchantRecord["productCount"] != 2.0 ||
+		merchantRecord["singleSalesVolume"] != 100.0 || merchantRecord["singleEvaluation"] != 5.0 {
 		t.Fatalf("merchant record = %#v", merchantRecord)
 	}
 }
@@ -363,7 +366,12 @@ navs.forEach((li) => li.addEventListener('click', () => {
 		writeStorePage(w, "biz_magic", `<div class="shop-info-popover"><div class="max-two-line">测试商家</div></div>`, body, "")
 	})
 	mux.HandleFunc("/shop/goods/list", func(w http.ResponseWriter, _ *http.Request) {
-		writeStorePage(w, "biz_magic", `<div class="shop-info-popover"><div class="max-two-line">测试商家</div></div>`, `<div>商品列表</div><div>共2条</div>`, "")
+		body := `<div>商品列表</div><div>共2条</div>
+<table class="weui-desktop-table__core-table"><tbody>
+<tr><td><div class="goods_title_1" title="商品A">商品A</div><div>ID: 10000000000001</div><div>总销量</div><div>100</div><div>评价</div><div>5</div></td></tr>
+<tr><td><div class="goods_title_1" title="商品B">商品B</div><div>ID: 10000000000002</div><div>总销量</div><div>20</div><div>评价</div><div>1</div></td></tr>
+</tbody></table>`
+		writeStorePage(w, "biz_magic", `<div class="shop-info-popover"><div class="max-two-line">测试商家</div></div>`, body, "")
 	})
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)

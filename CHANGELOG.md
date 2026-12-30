@@ -1,5 +1,17 @@
 # 变更记录
 
+## 0.17.0 - 2026-12-31
+
+- 商家商品列表支持分页抓取，`goods_page_size` 默认 50，`max_goods_pages` 默认 100；
+- 商家 workflow 从商品行聚合：
+  - `singleSalesVolume`：所有商品“总销量”的最大值；
+  - `singleEvaluation`：所有商品“评价”的最大值；
+  - `goodsPagesScanned` / `goodsPagesTotal`：分页扫描进度；
+- 修复商品数异步加载、`134天` 这类开店时长解析；
+- 商家 workflow 版本升级为 `0.3.0`；
+- 真实测试商家验证：816 个商品、17/17 页、单品位字段已取出；
+- 仍未实现：业务号选择后的账号 ID 获取、`shopLevel`/`logo` 等字段。
+
 ## 0.16.0 - 2026-12-30
 
 - store 输出升级到 `schema_version=v0.2`，增加 `capture_id`、`workflow_version`；
