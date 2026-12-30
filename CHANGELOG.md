@@ -1,5 +1,18 @@
 # 变更记录
 
+## 0.16.0 - 2026-12-30
+
+- store 输出升级到 `schema_version=v0.2`，增加 `capture_id`、`workflow_version`；
+- 引入 `Fragment` / `Completeness` / `PageStatus` 类型，支持逐页采集结果、失败状态、缺失字段和完整度；
+- `wechat.merchants.crawl` 改为多页 fragment 模式：
+  - `home`：店铺名称、体验分；
+  - `shop_profile`：体验分、已售、开店时长、品牌认证；
+  - `goods_list`：商品数；
+  - 单页失败不再丢失其他页已采集数据，`completeness.missing` 标记缺失页；
+- 三个 store workflow 增加 `capture_id` / `workflow_version` 输出；
+- workflow 版本：`wechat.leaders.crawl` 0.1.1、`wechat.leader_products.crawl` 0.1.1、`wechat.merchants.crawl` 0.2.0；
+- 说明：登录后的“业务号选择”阶段和业务号 ID 采集尚未实现；带商品信息的商家号验证和商店单品字段提取仍待补充。
+
 ## 0.15.0 - 2026-12-30
 
 - 新增 `wechat/store` 包和三个只读数据 workflow：

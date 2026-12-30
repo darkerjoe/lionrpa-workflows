@@ -65,7 +65,7 @@ func (o LeaderProductsOptions) Validate() error {
 func (w *LeaderProductsWorkflow) Name() string { return "wechat.leader_products.crawl" }
 
 // Version returns the workflow version.
-func (w *LeaderProductsWorkflow) Version() string { return "0.1.0" }
+func (w *LeaderProductsWorkflow) Version() string { return "0.1.1" }
 
 // Description explains the workflow.
 func (w *LeaderProductsWorkflow) Description() string {
@@ -149,6 +149,7 @@ func (w *LeaderProductsWorkflow) Run(ctx context.Context, env rpaflow.Environmen
 	visible := len(items)
 	items, truncated := trimItems(items, maxItems)
 	envelope := newEnvelope("leader_products", input.AccountID, w.options.DataURL, nil, 1, items)
+	envelope.WorkflowVersion = w.Version()
 	envelope.VisibleCount = visible
 	envelope.Truncated = truncated
 	data, err := json.Marshal(envelope)

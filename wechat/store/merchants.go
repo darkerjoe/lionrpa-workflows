@@ -12,9 +12,11 @@ package store
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/darkerjoe/lionrpa-workflows/wechat/internal/platform"
 	"github.com/darkerjoe/lionrpa/channel"
@@ -71,7 +73,7 @@ func (o MerchantsOptions) Validate() error {
 func (w *MerchantsWorkflow) Name() string { return "wechat.merchants.crawl" }
 
 // Version returns the workflow version.
-func (w *MerchantsWorkflow) Version() string { return "0.1.0" }
+func (w *MerchantsWorkflow) Version() string { return "0.2.0" }
 
 // Description explains the workflow.
 func (w *MerchantsWorkflow) Description() string {
@@ -125,79 +127,197 @@ func (w *MerchantsWorkflow) Run(ctx context.Context, env rpaflow.Environment, ra
 		return rpaflow.Result{Status: rpaflow.StatusNeedsHuman, Human: pending}, nil
 	}
 
-	if err := page.Navigate(ctx, w.options.HomeURL); err != nil {
-		return failed(fmt.Errorf("open merchant home: %w", err))
+	fragments := []Fragment{
+		w.captureHome(ctx, page),
+		w.captureProfile(ctx, page),
+		w.captureGoods(ctx, page),
 	}
-	if _, err := waitForShadowText(ctx, page, w.options.Common.ShadowHost, "店铺体验分", w.options.Common); err != nil {
-		return failed(fmt.Errorf("merchant home did not load: %w", err))
-	}
-
-	if err := page.Navigate(ctx, w.options.ProfileURL); err != nil {
-		return failed(fmt.Errorf("open merchant profile: %w", err))
-	}
-	if _, err := waitForShadowText(ctx, page, w.options.Common.ShadowHost, "店铺体验分", w.options.Common); err != nil {
-		return failed(fmt.Errorf("merchant profile did not load: %w", err))
-	}
-	profileText, err := waitForShadowText(ctx, page, w.options.Common.ShadowHost, "开店时长", w.options.Common)
-	if err != nil {
-		return failed(fmt.Errorf("merchant profile details did not load: %w", err))
-	}
-
 	record := map[string]any{}
-	if title := merchantTitle(ctx, page); title != "" {
-		record["title"] = title
-	}
-	if match := merchantScorePattern.FindStringSubmatch(profileText); len(match) == 2 {
-		record["experienceScore"] = strings.TrimSpace(match[1])
-	}
-	if match := merchantSalesPattern.FindStringSubmatch(profileText); len(match) == 2 {
-		if value, ok := parseCount(match[1]); ok {
-			record["salesVolume"] = value
+	for _, fragment := range fragments {
+		for key, value := range fragment.Fields {
+			record[key] = value
 		}
 	}
-	if match := merchantDurationPattern.FindStringSubmatch(profileText); len(match) == 2 {
-		text := strings.TrimSpace(match[1])
-		if value, ok := parseCount(text); ok {
-			record["duration"] = value
-		} else if text != "" {
-			record["durationText"] = text
-		}
+	if len(record) == 0 {
+		return failed(errors.New("store: merchant pages returned no data"))
 	}
-	if match := merchantBrandPattern.FindStringSubmatch(profileText); len(match) == 2 {
-		brandText := strings.TrimSpace(match[1])
-		if strings.Contains(brandText, "去申请品牌") || strings.Contains(brandText, "去认证") {
-			record["isBrand"] = 0
-		} else if strings.Contains(brandText, "已认证") {
-			record["isBrand"] = 1
-		}
-	}
-
-	if err := page.Navigate(ctx, w.options.GoodsURL); err != nil {
-		return failed(fmt.Errorf("open merchant goods list: %w", err))
-	}
-	goodsText, err := waitForShadowText(ctx, page, w.options.Common.ShadowHost, "商品列表", w.options.Common)
-	if err != nil {
-		return failed(fmt.Errorf("merchant goods list did not load: %w", err))
-	}
-	if match := merchantGoodsPattern.FindStringSubmatch(goodsText); len(match) == 2 {
-		if value, ok := parseCount(match[1]); ok {
-			record["productCount"] = value
-		}
-	}
-
+	completeness := merchantCompleteness(fragments)
 	envelope := newEnvelope(
 		"merchants",
 		input.AccountID,
 		w.options.ProfileURL,
 		[]string{w.options.HomeURL, w.options.ProfileURL, w.options.GoodsURL},
-		3,
+		len(fragments),
 		[]map[string]any{record},
 	)
+	envelope.WorkflowVersion = w.Version()
+	envelope.Fragments = fragments
+	envelope.Completeness = &completeness
 	data, err := json.Marshal(envelope)
 	if err != nil {
 		return failed(fmt.Errorf("encode output: %w", err))
 	}
 	return rpaflow.Result{Status: rpaflow.StatusSucceeded, Output: data}, nil
+}
+
+func (w *MerchantsWorkflow) captureHome(ctx context.Context, page *platform.Page) Fragment {
+	fragment := Fragment{
+		Name:       "home",
+		SourceURL:  w.options.HomeURL,
+		CapturedAt: time.Now().UTC(),
+		Status:     PageStatusFailed,
+		Fields:     map[string]any{},
+	}
+	if err := page.Navigate(ctx, w.options.HomeURL); err != nil {
+		fragment.Error = err.Error()
+		return fragment
+	}
+	fragment.SourceURL = page.URL(ctx)
+	text, err := waitForShadowText(ctx, page, w.options.Common.ShadowHost, "店铺体验分", w.options.Common)
+	if err != nil {
+		fragment.Error = err.Error()
+		return fragment
+	}
+	fragment.Status = PageStatusOK
+	var missing []string
+	if title := merchantTitle(ctx, page); title != "" {
+		fragment.Fields["title"] = title
+	} else {
+		missing = append(missing, "title")
+	}
+	if match := merchantScorePattern.FindStringSubmatch(text); len(match) == 2 {
+		fragment.Fields["experienceScore"] = strings.TrimSpace(match[1])
+	} else {
+		missing = append(missing, "experienceScore")
+	}
+	fragment.Missing = missing
+	return fragment
+}
+
+func (w *MerchantsWorkflow) captureProfile(ctx context.Context, page *platform.Page) Fragment {
+	fragment := Fragment{
+		Name:       "shop_profile",
+		SourceURL:  w.options.ProfileURL,
+		CapturedAt: time.Now().UTC(),
+		Status:     PageStatusFailed,
+		Fields:     map[string]any{},
+	}
+	if err := page.Navigate(ctx, w.options.ProfileURL); err != nil {
+		fragment.Error = err.Error()
+		return fragment
+	}
+	fragment.SourceURL = page.URL(ctx)
+	if _, err := waitForShadowText(ctx, page, w.options.Common.ShadowHost, "店铺体验分", w.options.Common); err != nil {
+		fragment.Error = err.Error()
+		return fragment
+	}
+	text, err := waitForShadowText(ctx, page, w.options.Common.ShadowHost, "开店时长", w.options.Common)
+	if err != nil {
+		fragment.Error = err.Error()
+		return fragment
+	}
+	fragment.Status = PageStatusOK
+	var missing []string
+	if title := merchantTitle(ctx, page); title != "" {
+		fragment.Fields["title"] = title
+	} else {
+		missing = append(missing, "title")
+	}
+	if match := merchantScorePattern.FindStringSubmatch(text); len(match) == 2 {
+		fragment.Fields["experienceScore"] = strings.TrimSpace(match[1])
+	} else {
+		missing = append(missing, "experienceScore")
+	}
+	if match := merchantSalesPattern.FindStringSubmatch(text); len(match) == 2 {
+		if value, ok := parseCount(match[1]); ok {
+			fragment.Fields["salesVolume"] = value
+		} else {
+			missing = append(missing, "salesVolume")
+		}
+	} else {
+		missing = append(missing, "salesVolume")
+	}
+	durationFound := false
+	if match := merchantDurationPattern.FindStringSubmatch(text); len(match) == 2 {
+		valueText := strings.TrimSpace(match[1])
+		if value, ok := parseCount(valueText); ok {
+			fragment.Fields["duration"] = value
+			durationFound = true
+		} else if valueText != "" {
+			fragment.Fields["durationText"] = valueText
+			durationFound = true
+		}
+	}
+	if !durationFound {
+		missing = append(missing, "durationText")
+	}
+	if match := merchantBrandPattern.FindStringSubmatch(text); len(match) == 2 {
+		brandText := strings.TrimSpace(match[1])
+		if strings.Contains(brandText, "去申请品牌") || strings.Contains(brandText, "去认证") {
+			fragment.Fields["isBrand"] = 0
+		} else if strings.Contains(brandText, "已认证") {
+			fragment.Fields["isBrand"] = 1
+		} else {
+			missing = append(missing, "isBrand")
+		}
+	} else {
+		missing = append(missing, "isBrand")
+	}
+	fragment.Missing = missing
+	return fragment
+}
+
+func (w *MerchantsWorkflow) captureGoods(ctx context.Context, page *platform.Page) Fragment {
+	fragment := Fragment{
+		Name:       "goods_list",
+		SourceURL:  w.options.GoodsURL,
+		CapturedAt: time.Now().UTC(),
+		Status:     PageStatusFailed,
+		Fields:     map[string]any{},
+	}
+	if err := page.Navigate(ctx, w.options.GoodsURL); err != nil {
+		fragment.Error = err.Error()
+		return fragment
+	}
+	fragment.SourceURL = page.URL(ctx)
+	text, err := waitForShadowText(ctx, page, w.options.Common.ShadowHost, "商品列表", w.options.Common)
+	if err != nil {
+		fragment.Error = err.Error()
+		return fragment
+	}
+	fragment.Status = PageStatusOK
+	if match := merchantGoodsPattern.FindStringSubmatch(text); len(match) == 2 {
+		if value, ok := parseCount(match[1]); ok {
+			fragment.Fields["productCount"] = value
+		}
+	}
+	if _, ok := fragment.Fields["productCount"]; !ok {
+		fragment.Missing = append(fragment.Missing, "productCount")
+	}
+	return fragment
+}
+
+func merchantCompleteness(fragments []Fragment) Completeness {
+	required := []string{"home", "shop_profile", "goods_list"}
+	succeeded := make([]string, 0, len(required))
+	missing := make([]string, 0, len(required))
+	byName := make(map[string]Fragment, len(fragments))
+	for _, fragment := range fragments {
+		byName[fragment.Name] = fragment
+	}
+	for _, name := range required {
+		if fragment, ok := byName[name]; ok && fragment.Status == PageStatusOK {
+			succeeded = append(succeeded, name)
+		} else {
+			missing = append(missing, name)
+		}
+	}
+	return Completeness{
+		Required:  required,
+		Succeeded: succeeded,
+		Missing:   missing,
+		Complete:  len(missing) == 0,
+	}
 }
 
 func merchantTitle(ctx context.Context, page *platform.Page) string {

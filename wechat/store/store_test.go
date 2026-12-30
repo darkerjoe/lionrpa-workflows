@@ -93,6 +93,20 @@ func TestParseLeaderMetrics(t *testing.T) {
 	}
 }
 
+func TestMerchantCompletenessPartial(t *testing.T) {
+	completeness := merchantCompleteness([]Fragment{
+		{Name: "home", Status: "ok"},
+		{Name: "shop_profile", Status: "failed", Error: "timeout"},
+		{Name: "goods_list", Status: "ok"},
+	})
+	if completeness.Complete || len(completeness.Missing) != 1 || completeness.Missing[0] != "shop_profile" {
+		t.Fatalf("completeness = %#v", completeness)
+	}
+	if len(completeness.Succeeded) != 2 {
+		t.Fatalf("succeeded = %#v", completeness.Succeeded)
+	}
+}
+
 func TestStoreWorkflowsWithMockPages(t *testing.T) {
 	server := newStoreMockServer(t)
 	chrome := testChromePath(t)
@@ -204,6 +218,9 @@ func TestStoreWorkflowsWithMockPages(t *testing.T) {
 	if err := json.Unmarshal(run(leaders.Name(), leader.ID, map[string]string{"account_id": leader.ID}), &leaderOutput); err != nil {
 		t.Fatalf("decode leader output: %v", err)
 	}
+	if leaderOutput.CaptureID == "" || leaderOutput.WorkflowVersion != "0.1.1" || leaderOutput.SchemaVersion != "v0.2" {
+		t.Fatalf("leader metadata = %q %q %q", leaderOutput.CaptureID, leaderOutput.WorkflowVersion, leaderOutput.SchemaVersion)
+	}
 	if leaderOutput.Period != "近30天" || leaderOutput.PeriodStart != "2026-11-30" || leaderOutput.PeriodEnd != "2026-12-29" {
 		t.Fatalf("leader period = %q %q..%q", leaderOutput.Period, leaderOutput.PeriodStart, leaderOutput.PeriodEnd)
 	}
@@ -215,6 +232,9 @@ func TestStoreWorkflowsWithMockPages(t *testing.T) {
 	var productOutput Envelope
 	if err := json.Unmarshal(run(products.Name(), leader.ID, map[string]any{"account_id": leader.ID, "max_items": 1}), &productOutput); err != nil {
 		t.Fatalf("decode product output: %v", err)
+	}
+	if productOutput.CaptureID == "" || productOutput.WorkflowVersion != "0.1.1" {
+		t.Fatalf("product metadata = %q %q", productOutput.CaptureID, productOutput.WorkflowVersion)
 	}
 	if productOutput.VisibleCount != 2 || !productOutput.Truncated || len(productOutput.Records) != 1 {
 		t.Fatalf("product counts = visible %d truncated %v records %d", productOutput.VisibleCount, productOutput.Truncated, len(productOutput.Records))
@@ -228,6 +248,10 @@ func TestStoreWorkflowsWithMockPages(t *testing.T) {
 	var merchantOutput Envelope
 	if err := json.Unmarshal(run(merchants.Name(), merchant.ID, map[string]string{"account_id": merchant.ID}), &merchantOutput); err != nil {
 		t.Fatalf("decode merchant output: %v", err)
+	}
+	if merchantOutput.CaptureID == "" || merchantOutput.WorkflowVersion != "0.2.0" || len(merchantOutput.Fragments) != 3 ||
+		merchantOutput.Completeness == nil || !merchantOutput.Completeness.Complete {
+		t.Fatalf("merchant metadata = %q %q fragments=%d completeness=%#v", merchantOutput.CaptureID, merchantOutput.WorkflowVersion, len(merchantOutput.Fragments), merchantOutput.Completeness)
 	}
 	if len(merchantOutput.Records) != 1 {
 		t.Fatalf("merchant records = %#v", merchantOutput.Records)

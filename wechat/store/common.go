@@ -11,6 +11,8 @@ package store
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -25,24 +27,63 @@ import (
 	rpaflow "github.com/darkerjoe/lionrpa/workflow"
 )
 
-const schemaVersion = "v0.1"
+const schemaVersion = "v0.2"
 
 // Envelope is the common read-only store data output.
 type Envelope struct {
-	Source        string           `json:"source"`
-	DataType      string           `json:"data_type"`
-	SourceURL     string           `json:"source_url"`
-	SourceURLs    []string         `json:"source_urls,omitempty"`
-	AccountID     string           `json:"account_id"`
-	CapturedAt    time.Time        `json:"captured_at"`
-	SchemaVersion string           `json:"schema_version"`
-	PageCount     int              `json:"page_count"`
-	Period        string           `json:"period,omitempty"`
-	PeriodStart   string           `json:"period_start,omitempty"`
-	PeriodEnd     string           `json:"period_end,omitempty"`
-	VisibleCount  int              `json:"visible_count,omitempty"`
-	Truncated     bool             `json:"truncated,omitempty"`
-	Records       []map[string]any `json:"records"`
+	Source          string           `json:"source"`
+	DataType        string           `json:"data_type"`
+	SourceURL       string           `json:"source_url"`
+	SourceURLs      []string         `json:"source_urls,omitempty"`
+	AccountID       string           `json:"account_id"`
+	CapturedAt      time.Time        `json:"captured_at"`
+	SchemaVersion   string           `json:"schema_version"`
+	CaptureID       string           `json:"capture_id"`
+	WorkflowVersion string           `json:"workflow_version,omitempty"`
+	PageCount       int              `json:"page_count"`
+	Period          string           `json:"period,omitempty"`
+	PeriodStart     string           `json:"period_start,omitempty"`
+	PeriodEnd       string           `json:"period_end,omitempty"`
+	VisibleCount    int              `json:"visible_count,omitempty"`
+	Truncated       bool             `json:"truncated,omitempty"`
+	Fragments       []Fragment       `json:"fragments,omitempty"`
+	Completeness    *Completeness    `json:"completeness,omitempty"`
+	Records         []map[string]any `json:"records"`
+}
+
+// PageStatus is the outcome of one page fragment.
+type PageStatus string
+
+const (
+	PageStatusOK     PageStatus = "ok"
+	PageStatusFailed PageStatus = "failed"
+)
+
+// Fragment is one page-level extraction unit used to assemble a record.
+type Fragment struct {
+	Name       string         `json:"name"`
+	SourceURL  string         `json:"source_url"`
+	CapturedAt time.Time      `json:"captured_at"`
+	Status     PageStatus     `json:"status"`
+	Fields     map[string]any `json:"fields"`
+	Missing    []string       `json:"missing,omitempty"`
+	Error      string         `json:"error,omitempty"`
+}
+
+// Completeness reports which required page fragments contributed to a record.
+type Completeness struct {
+	Required  []string `json:"required"`
+	Succeeded []string `json:"succeeded"`
+	Missing   []string `json:"missing"`
+	Complete  bool     `json:"complete"`
+}
+
+func newCaptureID() string {
+	var buffer [16]byte
+	if _, err := rand.Read(buffer[:]); err != nil {
+		return fmt.Sprintf("cap-%d", time.Now().UnixNano())
+	}
+	return "cap-" + hex.EncodeToString(buffer[:])
 }
 
 func newEnvelope(dataType, accountID, sourceURL string, sourceURLs []string, pageCount int, records []map[string]any) Envelope {
@@ -57,6 +98,7 @@ func newEnvelope(dataType, accountID, sourceURL string, sourceURLs []string, pag
 		AccountID:     accountID,
 		CapturedAt:    time.Now().UTC(),
 		SchemaVersion: schemaVersion,
+		CaptureID:     newCaptureID(),
 		PageCount:     pageCount,
 		Records:       records,
 	}

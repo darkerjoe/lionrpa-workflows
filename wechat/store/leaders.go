@@ -64,7 +64,7 @@ func (o LeadersOptions) Validate() error {
 func (w *LeadersWorkflow) Name() string { return "wechat.leaders.crawl" }
 
 // Version returns the workflow version.
-func (w *LeadersWorkflow) Version() string { return "0.1.0" }
+func (w *LeadersWorkflow) Version() string { return "0.1.1" }
 
 // Description explains the workflow.
 func (w *LeadersWorkflow) Description() string {
@@ -141,6 +141,7 @@ func (w *LeadersWorkflow) Run(ctx context.Context, env rpaflow.Environment, raw 
 	}
 	periodStart, periodEnd := parsePeriodRange(text)
 	envelope := newEnvelope("leaders", input.AccountID, w.options.DataURL, nil, 1, []map[string]any{record})
+	envelope.WorkflowVersion = w.Version()
 	envelope.Period = w.options.PeriodTabLabel
 	envelope.PeriodStart = periodStart
 	envelope.PeriodEnd = periodEnd
