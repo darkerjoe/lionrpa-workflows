@@ -7,8 +7,9 @@
 // +----------------------------------------------------------------------
 // | Description: wechat/accountapi
 // +----------------------------------------------------------------------
-// Package accountapi provides the HTTP account API for WeChat execution
-// accounts. It exposes create/list/get and an asynchronous QR login session.
+// Package accountapi provides the HTTP API for WeChat execution accounts and
+// their queued tasks. It exposes account CRUD, asynchronous QR login sessions,
+// and task enqueue/list/get endpoints.
 package accountapi
 
 import (
@@ -36,6 +37,7 @@ import (
 	coreconfig "github.com/darkerjoe/lionrpa/config"
 	"github.com/darkerjoe/lionrpa/engine"
 	"github.com/darkerjoe/lionrpa/human"
+	"github.com/darkerjoe/lionrpa/task"
 	"github.com/darkerjoe/lionrpa/web"
 	rpaflow "github.com/darkerjoe/lionrpa/workflow"
 )
@@ -62,6 +64,7 @@ type Server struct {
 	runtime    coreconfig.File
 	wechat     config.File
 	store      *account.FileStore
+	tasks      *task.FileStore
 	consumerID string
 	token      string
 	logger     *slog.Logger
@@ -94,6 +97,23 @@ type sessionView struct {
 	Message       string `json:"message,omitempty"`
 	Error         string `json:"error,omitempty"`
 	UpdatedAt     string `json:"updated_at"`
+}
+
+type taskView struct {
+	ID          string          `json:"id"`
+	ConsumerID  string          `json:"consumer_id,omitempty"`
+	Workflow    string          `json:"workflow"`
+	Input       json.RawMessage `json:"input,omitempty"`
+	Status      task.Status     `json:"status"`
+	Attempts    int             `json:"attempts"`
+	MaxAttempts int             `json:"max_attempts"`
+	RunAfter    time.Time       `json:"run_after,omitempty"`
+	Output      json.RawMessage `json:"output,omitempty"`
+	Error       string          `json:"error,omitempty"`
+	CreatedAt   time.Time       `json:"created_at"`
+	UpdatedAt   time.Time       `json:"updated_at"`
+	StartedAt   *time.Time      `json:"started_at,omitempty"`
+	FinishedAt  *time.Time      `json:"finished_at,omitempty"`
 }
 
 type accountView struct {
@@ -133,11 +153,20 @@ func New(opts Options) (*Server, error) {
 	if err != nil {
 		return nil, fmt.Errorf("accountapi: open account store: %w", err)
 	}
+	var taskStore *task.FileStore
+	if opts.Runtime.Tasks.StoreRoot != "" {
+		taskStore, err = task.NewFileStore(opts.Runtime.Tasks.StoreRoot)
+		if err != nil {
+			_ = store.Close()
+			return nil, fmt.Errorf("accountapi: open task store: %w", err)
+		}
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	return &Server{
 		runtime:    opts.Runtime,
 		wechat:     opts.WeChat,
 		store:      store,
+		tasks:      taskStore,
 		consumerID: opts.Runtime.API.ConsumerID,
 		token:      opts.Token,
 		logger:     opts.Logger,
@@ -157,10 +186,14 @@ func (s *Server) Close() error {
 	s.mu.Unlock()
 	s.cancel()
 	s.wg.Wait()
-	if s.store != nil {
-		return s.store.Close()
+	var errs []error
+	if s.tasks != nil {
+		errs = append(errs, s.tasks.Close())
 	}
-	return nil
+	if s.store != nil {
+		errs = append(errs, s.store.Close())
+	}
+	return errors.Join(errs...)
 }
 
 // Handler returns an authenticated HTTP handler.
@@ -171,6 +204,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /accounts/{id}", s.handleGet)
 	mux.HandleFunc("POST /accounts/{id}/login", s.handleStartLogin)
 	mux.HandleFunc("GET /accounts/{id}/login/{session}", s.handleLoginSession)
+	mux.HandleFunc("POST /tasks", s.handleCreateTask)
+	mux.HandleFunc("GET /tasks", s.handleListTasks)
+	mux.HandleFunc("GET /tasks/{id}", s.handleGetTask)
 	return s.authenticate(mux)
 }
 
@@ -248,7 +284,7 @@ func (s *Server) handleGet(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) lookupAccount(w http.ResponseWriter, r *http.Request) (account.Account, bool) {
 	item, err := s.store.Get(r.Context(), r.PathValue("id"))
-	if errors.Is(err, account.ErrNotFound) {
+	if errors.Is(err, account.ErrNotFound) || errors.Is(err, account.ErrInvalid) {
 		writeError(w, http.StatusNotFound, "account not found")
 		return account.Account{}, false
 	}
@@ -261,6 +297,115 @@ func (s *Server) lookupAccount(w http.ResponseWriter, r *http.Request) (account.
 		return account.Account{}, false
 	}
 	return item, true
+}
+
+func (s *Server) handleCreateTask(w http.ResponseWriter, r *http.Request) {
+	if s.tasks == nil {
+		writeError(w, http.StatusServiceUnavailable, "task queue is not configured")
+		return
+	}
+	var body struct {
+		Workflow    string          `json:"workflow"`
+		Input       json.RawMessage `json:"input"`
+		MaxAttempts int             `json:"max_attempts"`
+		RunAfter    time.Time       `json:"run_after"`
+	}
+	if err := decodeJSON(w, r, &body); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if strings.TrimSpace(body.Workflow) == "" {
+		writeError(w, http.StatusBadRequest, "workflow is required")
+		return
+	}
+	if body.MaxAttempts < 0 {
+		writeError(w, http.StatusBadRequest, "max_attempts must not be negative")
+		return
+	}
+	if len(body.Input) == 0 {
+		body.Input = json.RawMessage(`{}`)
+	}
+	var input struct {
+		AccountID string `json:"account_id"`
+	}
+	if err := json.Unmarshal(body.Input, &input); err != nil {
+		writeError(w, http.StatusBadRequest, "input must be a JSON object with account_id")
+		return
+	}
+	if input.AccountID == "" {
+		writeError(w, http.StatusBadRequest, "input.account_id is required")
+		return
+	}
+	accountItem, err := s.store.Get(r.Context(), input.AccountID)
+	if errors.Is(err, account.ErrNotFound) || errors.Is(err, account.ErrInvalid) {
+		writeError(w, http.StatusNotFound, "account not found")
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if accountItem.ConsumerID != s.consumerID {
+		writeError(w, http.StatusNotFound, "account not found")
+		return
+	}
+	if accountItem.Status == account.StatusDisabled {
+		writeError(w, http.StatusConflict, "account is disabled")
+		return
+	}
+	item, err := s.tasks.Enqueue(r.Context(), task.NewTask{
+		ConsumerID:  s.consumerID,
+		Workflow:    body.Workflow,
+		Input:       body.Input,
+		MaxAttempts: body.MaxAttempts,
+		RunAfter:    body.RunAfter,
+	})
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusCreated, toTaskView(item))
+}
+
+func (s *Server) handleListTasks(w http.ResponseWriter, r *http.Request) {
+	if s.tasks == nil {
+		writeError(w, http.StatusServiceUnavailable, "task queue is not configured")
+		return
+	}
+	items, err := s.tasks.List(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	out := make([]taskView, 0, len(items))
+	for _, item := range items {
+		if item.ConsumerID == s.consumerID {
+			out = append(out, toTaskView(item))
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].CreatedAt.Before(out[j].CreatedAt) })
+	writeJSON(w, http.StatusOK, map[string]any{"tasks": out})
+}
+
+func (s *Server) handleGetTask(w http.ResponseWriter, r *http.Request) {
+	if s.tasks == nil {
+		writeError(w, http.StatusServiceUnavailable, "task queue is not configured")
+		return
+	}
+	item, err := s.tasks.Get(r.Context(), r.PathValue("id"))
+	if errors.Is(err, task.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "task not found")
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if item.ConsumerID != s.consumerID {
+		writeError(w, http.StatusNotFound, "task not found")
+		return
+	}
+	writeJSON(w, http.StatusOK, toTaskView(item))
 }
 
 func (s *Server) handleStartLogin(w http.ResponseWriter, r *http.Request) {
@@ -465,6 +610,25 @@ func (s *Server) finishSession(id, state, message string) {
 		session.State = state
 		session.Error = message
 		session.UpdatedAt = time.Now().UTC()
+	}
+}
+
+func toTaskView(item task.Task) taskView {
+	return taskView{
+		ID:          item.ID,
+		ConsumerID:  item.ConsumerID,
+		Workflow:    item.Workflow,
+		Input:       item.Input,
+		Status:      item.Status,
+		Attempts:    item.Attempts,
+		MaxAttempts: item.MaxAttempts,
+		RunAfter:    item.RunAfter,
+		Output:      item.Output,
+		Error:       item.Error,
+		CreatedAt:   item.CreatedAt,
+		UpdatedAt:   item.UpdatedAt,
+		StartedAt:   item.StartedAt,
+		FinishedAt:  item.FinishedAt,
 	}
 }
 

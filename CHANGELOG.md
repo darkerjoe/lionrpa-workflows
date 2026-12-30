@@ -1,5 +1,13 @@
 # 变更记录
 
+## 0.11.0 - 2026-12-30
+
+- 账号 HTTP API 增加 `/tasks`：任务入队、列表、查询；
+- 任务入队要求 `input.account_id`，并校验账号属于当前 consumer；
+- 任务视图不返回 lease owner，但返回 workflow/input/status/attempts/output/error；
+- 使用 core `v0.8.0` 的任务 `consumer_id` 归属；
+- 仍未提供任务取消/优先级/needs_human 恢复和跨进程队列锁。
+
 ## 0.10.0 - 2026-12-30
 
 - 新增 `cmd/wechat-task-worker`：读取 RPA/WeChat 配置，注册 publish/crawl/login，运行核心 `task/worker`；支持 `-once` 与周期运行；

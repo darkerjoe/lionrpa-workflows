@@ -81,6 +81,44 @@ func TestAccountAPICreateListGetAndAuth(t *testing.T) {
 	}
 }
 
+func TestAccountAPITaskEnqueueListGet(t *testing.T) {
+	_, handler := newTestServer(t, nil)
+	handlerServer := httptest.NewServer(handler)
+	defer handlerServer.Close()
+	client := handlerServer.Client()
+
+	created := doJSON(t, client, http.MethodPost, handlerServer.URL+"/accounts", `{"label":"task-owner"}`)
+	accountID, _ := created["id"].(string)
+	if accountID == "" {
+		t.Fatalf("created = %#v", created)
+	}
+	body := fmt.Sprintf(`{"workflow":"wechat.videos.publish","input":{"account_id":%q,"title":"demo"},"max_attempts":2}`, accountID)
+	taskResponse := doJSON(t, client, http.MethodPost, handlerServer.URL+"/tasks", body)
+	taskID, _ := taskResponse["id"].(string)
+	if taskID == "" || taskResponse["status"] != "pending" || taskResponse["consumer_id"] != "test-consumer" {
+		t.Fatalf("task = %#v", taskResponse)
+	}
+	if taskResponse["workflow"] != "wechat.videos.publish" || taskResponse["max_attempts"] != float64(2) {
+		t.Fatalf("task metadata = %#v", taskResponse)
+	}
+
+	listed := doJSON(t, client, http.MethodGet, handlerServer.URL+"/tasks", "")
+	tasks, _ := listed["tasks"].([]any)
+	if len(tasks) != 1 {
+		t.Fatalf("tasks = %#v", listed)
+	}
+	got := doJSON(t, client, http.MethodGet, handlerServer.URL+"/tasks/"+taskID, "")
+	if got["id"] != taskID || got["status"] != "pending" {
+		t.Fatalf("task get = %#v", got)
+	}
+
+	missingAccount := doJSONStatus(t, client, http.MethodPost, handlerServer.URL+"/tasks",
+		`{"workflow":"wechat.videos.publish","input":{"account_id":"acc-missing"}}`)
+	if missingAccount != http.StatusNotFound {
+		t.Fatalf("missing account status = %d", missingAccount)
+	}
+}
+
 func TestAccountAPILoginSession(t *testing.T) {
 	chrome := findChrome()
 	if chrome == "" {
@@ -176,7 +214,8 @@ func newTestServer(t *testing.T, wfCfg *config.File) (*accountapi.Server, http.H
 			NoSandbox:      true,
 			MaxWorkers:     1,
 		},
-		API: coreconfig.APIConfig{Listen: "127.0.0.1:0", ConsumerID: "test-consumer"},
+		API:   coreconfig.APIConfig{Listen: "127.0.0.1:0", ConsumerID: "test-consumer"},
+		Tasks: coreconfig.TasksConfig{StoreRoot: filepath.Join(root, "tasks")},
 	}
 	if wfCfg == nil {
 		defaultConfig := config.Default()
@@ -228,6 +267,23 @@ func doJSON(t *testing.T, client *http.Client, method, target, body string) map[
 		t.Fatalf("%s %s body %s: %v", method, target, raw, err)
 	}
 	return out
+}
+
+func doJSONStatus(t *testing.T, client *http.Client, method, target, body string) int {
+	t.Helper()
+	request, err := http.NewRequest(method, target, bytes.NewBufferString(body))
+	if err != nil {
+		t.Fatalf("request: %v", err)
+	}
+	request.Header.Set("Authorization", "Bearer test-token")
+	request.Header.Set("Content-Type", "application/json")
+	resp, err := client.Do(request)
+	if err != nil {
+		t.Fatalf("%s %s: %v", method, target, err)
+	}
+	defer resp.Body.Close()
+	_, _ = io.Copy(io.Discard, resp.Body)
+	return resp.StatusCode
 }
 
 func findChrome() string {
