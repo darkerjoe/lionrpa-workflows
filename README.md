@@ -5,7 +5,7 @@ LionRPA 的平台业务 workflow 仓库，独立于 RPA core 和业务消费方�
 > 本仓库只保留最小入口文档和代码。完整架构、API、测试、部署、运维和 ADR 统一放在：
 > `C:\doc-workspace\lionrpa\workflows\`
 >
-> 当前状态：`wechat/videos/publish`（含发布后自动回填）、只读首版 `wechat/videos/crawl` 与只读登录检查 `wechat/videos/login` 已实现，输入使用 `account_id`；已提供 JSON workflow 配置加载器、账号巡检 Worker 和账号创建/扫码登录 CLI；通过 Windows 与 Linux + Chrome stable 159 的 mock 平台测试。
+> 当前状态：`wechat/videos/publish`（含发布后自动回填）、只读首版 `wechat/videos/crawl` 与只读登录检查 `wechat/videos/login` 已实现，输入使用 `account_id`；已提供 JSON workflow 配置加载器、账号巡检 Worker、账号创建/扫码登录 CLI 和账号 HTTP API（含异步登录会话）；通过 Windows 与 Linux + Chrome stable 159 的 mock 平台测试。
 
 ## 模块
 
@@ -15,6 +15,7 @@ wechat/          微信平台 module
   config/        workflow 配置加载器
   cmd/wechat-account-keeper  账号巡检参考 Worker
   cmd/wechat-account-admin   账号创建/列表/扫码登录 CLI
+  cmd/wechat-account-api     账号 HTTP API（Bearer Token；创建/列表/异步登录）
 xiaohongshu/     小红书平台 module
 ```
 

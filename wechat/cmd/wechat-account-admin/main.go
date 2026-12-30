@@ -233,7 +233,9 @@ func runLogin(args []string) error {
 		acct.Status = account.StatusActive
 		acct.LastLoginAt = &now
 		acct.LastVerifiedAt = &now
+		acct.NextCheckAt = nil
 		acct.ReauthRequiredAt = nil
+		acct.CheckFailures = 0
 		acct.FailureReason = ""
 		if _, err := store.Update(ctx, acct); err != nil {
 			return err

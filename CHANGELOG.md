@@ -1,5 +1,13 @@
 # 变更记录
 
+## 0.9.0 - 2026-12-30
+
+- 新增 `wechat/accountapi` 与 `cmd/wechat-account-api`：Bearer Token 认证、账号创建/列表/查询、异步扫码登录会话与状态轮询；
+- 账号 API 登录会话返回二维码/登录链接（不写入日志），成功后回写 active/last_login/last_verified；
+- Account Keeper Worker 接入 `max_backoff`、`alert_after` 与告警日志；
+- 使用 core `v0.6.0` 的任务队列与账号持久调度字段；
+- 仍未实现 dayushijie 用户绑定、HTTP API 的多消费者/细粒度权限。
+
 ## 0.8.0 - 2026-12-30
 
 - 新增 `cmd/wechat-account-admin`：创建账号、列出账号、通过登录 workflow 完成扫码登录；

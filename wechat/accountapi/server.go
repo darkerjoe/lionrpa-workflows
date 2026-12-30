@@ -1,0 +1,524 @@
+// +----------------------------------------------------------------------
+// | LionRPA Workflows
+// +----------------------------------------------------------------------
+// | Copyright (c) 2026 darkerjoe
+// +----------------------------------------------------------------------
+// | Licensed ( MIT )
+// +----------------------------------------------------------------------
+// | Description: wechat/accountapi
+// +----------------------------------------------------------------------
+// Package accountapi provides the HTTP account API for WeChat execution
+// accounts. It exposes create/list/get and an asynchronous QR login session.
+package accountapi
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/subtle"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/darkerjoe/liongo-modules/browser"
+	"github.com/darkerjoe/lionrpa-workflows/wechat/config"
+	"github.com/darkerjoe/lionrpa-workflows/wechat/videos/login"
+	"github.com/darkerjoe/lionrpa/account"
+	"github.com/darkerjoe/lionrpa/channel"
+	coreconfig "github.com/darkerjoe/lionrpa/config"
+	"github.com/darkerjoe/lionrpa/engine"
+	"github.com/darkerjoe/lionrpa/human"
+	"github.com/darkerjoe/lionrpa/web"
+	rpaflow "github.com/darkerjoe/lionrpa/workflow"
+)
+
+const (
+	sessionStarting     = "starting"
+	sessionWaitingHuman = "waiting_human"
+	sessionSucceeded    = "succeeded"
+	sessionFailed       = "failed"
+
+	maxBodyBytes = 1 << 20
+)
+
+// Options configures the account API server.
+type Options struct {
+	Runtime coreconfig.File
+	WeChat  config.File
+	Token   string
+	Logger  *slog.Logger
+}
+
+// Server serves the account HTTP API.
+type Server struct {
+	runtime    coreconfig.File
+	wechat     config.File
+	store      *account.FileStore
+	consumerID string
+	token      string
+	logger     *slog.Logger
+	ctx        context.Context
+	cancel     context.CancelFunc
+	wg         sync.WaitGroup
+	mu         sync.Mutex
+	closed     bool
+	sessions   map[string]*loginSession
+}
+
+type loginSession struct {
+	ID            string
+	AccountID     string
+	State         string
+	QRImageBase64 string
+	LoginURL      string
+	Message       string
+	Error         string
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+}
+
+type sessionView struct {
+	SessionID     string `json:"session_id"`
+	AccountID     string `json:"account_id"`
+	State         string `json:"state"`
+	QRImageBase64 string `json:"qr_image_base64,omitempty"`
+	LoginURL      string `json:"login_url,omitempty"`
+	Message       string `json:"message,omitempty"`
+	Error         string `json:"error,omitempty"`
+	UpdatedAt     string `json:"updated_at"`
+}
+
+type accountView struct {
+	ID                string     `json:"id"`
+	ConsumerID        string     `json:"consumer_id"`
+	Platform          string     `json:"platform"`
+	Product           string     `json:"product"`
+	Label             string     `json:"label,omitempty"`
+	ExternalAccountID string     `json:"external_account_id,omitempty"`
+	Status            string     `json:"status"`
+	LastLoginAt       *time.Time `json:"last_login_at,omitempty"`
+	LastVerifiedAt    *time.Time `json:"last_verified_at,omitempty"`
+	LastUsedAt        *time.Time `json:"last_used_at,omitempty"`
+	LastCheckAt       *time.Time `json:"last_check_at,omitempty"`
+	NextCheckAt       *time.Time `json:"next_check_at,omitempty"`
+	ReauthRequiredAt  *time.Time `json:"reauth_required_at,omitempty"`
+	LastAlertAt       *time.Time `json:"last_alert_at,omitempty"`
+	CheckFailures     int        `json:"check_failures,omitempty"`
+	FailureReason     string     `json:"failure_reason,omitempty"`
+	CreatedAt         time.Time  `json:"created_at"`
+	UpdatedAt         time.Time  `json:"updated_at"`
+}
+
+// New creates an account API server backed by the configured file store.
+func New(opts Options) (*Server, error) {
+	if opts.Runtime.API.ConsumerID == "" {
+		return nil, errors.New("accountapi: api.consumer_id is required")
+	}
+	opts.Token = strings.TrimSpace(opts.Token)
+	if opts.Token == "" {
+		return nil, errors.New("accountapi: API token is required")
+	}
+	if opts.Logger == nil {
+		opts.Logger = slog.New(slog.NewTextHandler(io.Discard, nil))
+	}
+	store, err := account.NewFileStore(opts.Runtime.Account.StoreRoot)
+	if err != nil {
+		return nil, fmt.Errorf("accountapi: open account store: %w", err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	return &Server{
+		runtime:    opts.Runtime,
+		wechat:     opts.WeChat,
+		store:      store,
+		consumerID: opts.Runtime.API.ConsumerID,
+		token:      opts.Token,
+		logger:     opts.Logger,
+		ctx:        ctx,
+		cancel:     cancel,
+		sessions:   make(map[string]*loginSession),
+	}, nil
+}
+
+// Close cancels active login sessions and closes the account store.
+func (s *Server) Close() error {
+	if s == nil {
+		return nil
+	}
+	s.mu.Lock()
+	s.closed = true
+	s.mu.Unlock()
+	s.cancel()
+	s.wg.Wait()
+	if s.store != nil {
+		return s.store.Close()
+	}
+	return nil
+}
+
+// Handler returns an authenticated HTTP handler.
+func (s *Server) Handler() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /accounts", s.handleCreate)
+	mux.HandleFunc("GET /accounts", s.handleList)
+	mux.HandleFunc("GET /accounts/{id}", s.handleGet)
+	mux.HandleFunc("POST /accounts/{id}/login", s.handleStartLogin)
+	mux.HandleFunc("GET /accounts/{id}/login/{session}", s.handleLoginSession)
+	return s.authenticate(mux)
+}
+
+func (s *Server) authenticate(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		header := strings.TrimSpace(r.Header.Get("Authorization"))
+		const prefix = "Bearer "
+		if !strings.HasPrefix(header, prefix) {
+			w.Header().Set("WWW-Authenticate", `Bearer realm="rpa-account-api"`)
+			writeError(w, http.StatusUnauthorized, "unauthorized")
+			return
+		}
+		provided := strings.TrimPrefix(header, prefix)
+		if len(provided) != len(s.token) || subtle.ConstantTimeCompare([]byte(provided), []byte(s.token)) != 1 {
+			w.Header().Set("WWW-Authenticate", `Bearer realm="rpa-account-api"`)
+			writeError(w, http.StatusUnauthorized, "unauthorized")
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (s *Server) handleCreate(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Label    string `json:"label"`
+		Platform string `json:"platform"`
+		Product  string `json:"product"`
+	}
+	if err := decodeJSON(w, r, &body); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if body.Platform == "" {
+		body.Platform = "wechat"
+	}
+	if body.Product == "" {
+		body.Product = "videos"
+	}
+	created, err := s.store.Create(r.Context(), account.CreateInput{
+		ConsumerID: s.consumerID,
+		Platform:   body.Platform,
+		Product:    body.Product,
+		Label:      body.Label,
+	})
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusCreated, toAccountView(created))
+}
+
+func (s *Server) handleList(w http.ResponseWriter, r *http.Request) {
+	items, err := s.store.List(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	out := make([]accountView, 0, len(items))
+	for _, item := range items {
+		if item.ConsumerID == s.consumerID {
+			out = append(out, toAccountView(item))
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].CreatedAt.Before(out[j].CreatedAt) })
+	writeJSON(w, http.StatusOK, map[string]any{"accounts": out})
+}
+
+func (s *Server) handleGet(w http.ResponseWriter, r *http.Request) {
+	item, ok := s.lookupAccount(w, r)
+	if !ok {
+		return
+	}
+	writeJSON(w, http.StatusOK, toAccountView(item))
+}
+
+func (s *Server) lookupAccount(w http.ResponseWriter, r *http.Request) (account.Account, bool) {
+	item, err := s.store.Get(r.Context(), r.PathValue("id"))
+	if errors.Is(err, account.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "account not found")
+		return account.Account{}, false
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return account.Account{}, false
+	}
+	if item.ConsumerID != s.consumerID {
+		writeError(w, http.StatusNotFound, "account not found")
+		return account.Account{}, false
+	}
+	return item, true
+}
+
+func (s *Server) handleStartLogin(w http.ResponseWriter, r *http.Request) {
+	item, ok := s.lookupAccount(w, r)
+	if !ok {
+		return
+	}
+	if item.Status == account.StatusDisabled {
+		writeError(w, http.StatusConflict, "account is disabled")
+		return
+	}
+	s.mu.Lock()
+	if s.closed {
+		s.mu.Unlock()
+		writeError(w, http.StatusServiceUnavailable, "server is shutting down")
+		return
+	}
+	for _, existing := range s.sessions {
+		if existing.AccountID == item.ID && (existing.State == sessionStarting || existing.State == sessionWaitingHuman) {
+			s.mu.Unlock()
+			writeError(w, http.StatusConflict, "login already in progress")
+			return
+		}
+	}
+	sessionID, err := newSessionID()
+	if err != nil {
+		s.mu.Unlock()
+		writeError(w, http.StatusInternalServerError, "unable to create login session")
+		return
+	}
+	now := time.Now().UTC()
+	session := &loginSession{
+		ID:        sessionID,
+		AccountID: item.ID,
+		State:     sessionStarting,
+		CreatedAt: now,
+		UpdatedAt: now,
+	}
+	s.sessions[sessionID] = session
+	s.wg.Add(1)
+	s.mu.Unlock()
+	go func() {
+		defer s.wg.Done()
+		if err := s.runLogin(session, item); err != nil {
+			s.finishSession(sessionID, sessionFailed, err.Error())
+			return
+		}
+	}()
+
+	writeJSON(w, http.StatusAccepted, map[string]any{
+		"session_id": sessionID,
+		"account_id": item.ID,
+		"state":      sessionStarting,
+	})
+}
+
+func (s *Server) handleLoginSession(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	session, ok := s.sessions[r.PathValue("session")]
+	var view sessionView
+	if ok && session.AccountID == r.PathValue("id") {
+		view = sessionView{
+			SessionID:     session.ID,
+			AccountID:     session.AccountID,
+			State:         session.State,
+			QRImageBase64: session.QRImageBase64,
+			LoginURL:      session.LoginURL,
+			Message:       session.Message,
+			Error:         session.Error,
+			UpdatedAt:     session.UpdatedAt.UTC().Format(time.RFC3339),
+		}
+	} else {
+		ok = false
+	}
+	s.mu.Unlock()
+	if !ok {
+		writeError(w, http.StatusNotFound, "login session not found")
+		return
+	}
+	writeJSON(w, http.StatusOK, view)
+}
+
+func (s *Server) runLogin(session *loginSession, item account.Account) error {
+	manager, err := browser.NewManager(browser.ManagerOptions{
+		ExecutablePath:      s.runtime.Browser.ExecutablePath,
+		AutoDownloadBrowser: s.runtime.Browser.AutoDownloadBrowser,
+		UserDataRoot:        s.runtime.Browser.UserDataRoot,
+		Headless:            s.runtime.Browser.Headless,
+		NoSandbox:           s.runtime.Browser.NoSandbox,
+		MaxWorkers:          s.runtime.Browser.MaxWorkers,
+		IdleTimeout:         s.runtime.Browser.IdleTimeout.Std(),
+		HealthCheckInterval: s.runtime.Browser.HealthCheckInterval.Std(),
+		PagePoolSize:        s.runtime.Browser.PagePoolSize,
+	})
+	if err != nil {
+		return fmt.Errorf("create browser manager: %w", err)
+	}
+	defer func() { _ = manager.Close() }()
+
+	accountManager, err := web.LoadAccounts(s.ctx, s.store, manager)
+	if err != nil {
+		return err
+	}
+	webChannel, err := web.New(manager, web.Options{Accounts: accountManager})
+	if err != nil {
+		return err
+	}
+	loginWorkflow, err := login.NewWithOptions(s.wechat.LoginOptions())
+	if err != nil {
+		return err
+	}
+	handler := &sessionHumanHandler{server: s, sessionID: session.ID}
+	eng, err := engine.New(engine.Options{
+		Channels:  []channel.Channel{webChannel},
+		Workflows: []rpaflow.Workflow{loginWorkflow},
+		Human:     handler,
+	})
+	if err != nil {
+		return err
+	}
+	input, err := json.Marshal(map[string]string{"account_id": item.ID})
+	if err != nil {
+		return err
+	}
+	result, err := eng.Run(s.ctx, loginWorkflow.Name(), input)
+	if err != nil {
+		now := time.Now().UTC()
+		item.LastCheckAt = &now
+		item.FailureReason = "login_error"
+		_, _ = s.store.Update(context.Background(), item)
+		return err
+	}
+	now := time.Now().UTC()
+	item.LastCheckAt = &now
+	switch result.Status {
+	case rpaflow.StatusSucceeded:
+		item.Status = account.StatusActive
+		item.LastLoginAt = &now
+		item.LastVerifiedAt = &now
+		item.NextCheckAt = nil
+		item.ReauthRequiredAt = nil
+		item.CheckFailures = 0
+		item.FailureReason = ""
+		if _, err := s.store.Update(context.Background(), item); err != nil {
+			return err
+		}
+		s.finishSession(session.ID, sessionSucceeded, "")
+		return nil
+	case rpaflow.StatusNeedsHuman:
+		item.FailureReason = "login_required"
+		if item.Status != account.StatusPendingLogin {
+			item.Status = account.StatusReauthRequired
+			item.ReauthRequiredAt = &now
+		}
+		_, _ = s.store.Update(context.Background(), item)
+		s.finishSession(session.ID, sessionFailed, "login was not completed")
+		return nil
+	default:
+		item.FailureReason = "login_failed"
+		_, _ = s.store.Update(context.Background(), item)
+		s.finishSession(session.ID, sessionFailed, fmt.Sprintf("login status %q", result.Status))
+		return nil
+	}
+}
+
+type sessionHumanHandler struct {
+	server    *Server
+	sessionID string
+}
+
+func (h *sessionHumanHandler) Request(ctx context.Context, req human.Request) (human.Response, error) {
+	if err := ctx.Err(); err != nil {
+		return human.Response{}, err
+	}
+	var data struct {
+		URL         string `json:"url"`
+		ImageBase64 string `json:"image_base64"`
+		MediaType   string `json:"media_type"`
+	}
+	_ = json.Unmarshal(req.Data, &data)
+	if data.ImageBase64 != "" {
+		if _, err := base64.StdEncoding.DecodeString(data.ImageBase64); err != nil {
+			return human.Response{}, err
+		}
+	}
+	h.server.mu.Lock()
+	if session, ok := h.server.sessions[h.sessionID]; ok {
+		session.State = sessionWaitingHuman
+		session.QRImageBase64 = data.ImageBase64
+		session.LoginURL = data.URL
+		session.Message = req.Prompt
+		session.UpdatedAt = time.Now().UTC()
+	}
+	h.server.mu.Unlock()
+	return human.Response{}, nil
+}
+
+func (s *Server) finishSession(id, state, message string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if session, ok := s.sessions[id]; ok {
+		session.State = state
+		session.Error = message
+		session.UpdatedAt = time.Now().UTC()
+	}
+}
+
+func toAccountView(item account.Account) accountView {
+	return accountView{
+		ID:                item.ID,
+		ConsumerID:        item.ConsumerID,
+		Platform:          item.Platform,
+		Product:           item.Product,
+		Label:             item.Label,
+		ExternalAccountID: item.ExternalAccountID,
+		Status:            string(item.Status),
+		LastLoginAt:       item.LastLoginAt,
+		LastVerifiedAt:    item.LastVerifiedAt,
+		LastUsedAt:        item.LastUsedAt,
+		LastCheckAt:       item.LastCheckAt,
+		NextCheckAt:       item.NextCheckAt,
+		ReauthRequiredAt:  item.ReauthRequiredAt,
+		LastAlertAt:       item.LastAlertAt,
+		CheckFailures:     item.CheckFailures,
+		FailureReason:     item.FailureReason,
+		CreatedAt:         item.CreatedAt,
+		UpdatedAt:         item.UpdatedAt,
+	}
+}
+
+func newSessionID() (string, error) {
+	var raw [16]byte
+	if _, err := rand.Read(raw[:]); err != nil {
+		return "", err
+	}
+	return "login-" + hex.EncodeToString(raw[:]), nil
+}
+
+func decodeJSON(w http.ResponseWriter, r *http.Request, dst any) error {
+	body := http.MaxBytesReader(w, r.Body, maxBodyBytes)
+	decoder := json.NewDecoder(body)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(dst); err != nil {
+		return fmt.Errorf("invalid JSON body: %w", err)
+	}
+	var extra any
+	if err := decoder.Decode(&extra); err != io.EOF {
+		return errors.New("unexpected trailing JSON value")
+	}
+	return nil
+}
+
+func writeJSON(w http.ResponseWriter, status int, value any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(value)
+}
+
+func writeError(w http.ResponseWriter, status int, message string) {
+	writeJSON(w, status, map[string]string{"error": message})
+}

@@ -19,6 +19,7 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"github.com/darkerjoe/liongo-modules/browser"
 	"github.com/darkerjoe/lionrpa-workflows/wechat/config"
@@ -130,13 +131,24 @@ func run(rpaConfigPath, wechatConfigPath string, once bool, logger *slog.Logger)
 		return err
 	}
 	accountKeeper, err := keeper.New(keeper.Options{
-		Store:     store,
-		Engine:    eng,
-		Workflow:  rpaCfg.Keeper.Workflow,
-		Interval:  rpaCfg.Keeper.Interval.Std(),
-		MaxJitter: rpaCfg.Keeper.MaxJitter.Std(),
+		Store:      store,
+		Engine:     eng,
+		Workflow:   rpaCfg.Keeper.Workflow,
+		Interval:   rpaCfg.Keeper.Interval.Std(),
+		MaxJitter:  rpaCfg.Keeper.MaxJitter.Std(),
+		MaxBackoff: rpaCfg.Keeper.MaxBackoff.Std(),
+		AlertAfter: rpaCfg.Keeper.AlertAfter,
 		OnResults: func(results []keeper.CheckResult) {
 			logResults(logger, results)
+		},
+		OnAlert: func(alert keeper.Alert) {
+			logger.Warn("account alert",
+				"account_id", alert.AccountID,
+				"kind", alert.Kind,
+				"failures", alert.Failures,
+				"message", alert.Message,
+				"at", alert.At.UTC().Format(time.RFC3339),
+			)
 		},
 	})
 	if err != nil {
@@ -155,6 +167,8 @@ func run(rpaConfigPath, wechatConfigPath string, once bool, logger *slog.Logger)
 		"workflow", rpaCfg.Keeper.Workflow,
 		"interval", rpaCfg.Keeper.Interval.Std().String(),
 		"max_jitter", rpaCfg.Keeper.MaxJitter.Std().String(),
+		"max_backoff", rpaCfg.Keeper.MaxBackoff.Std().String(),
+		"alert_after", rpaCfg.Keeper.AlertAfter,
 	)
 	if err := accountKeeper.Run(ctx); err != nil && !errors.Is(err, context.Canceled) {
 		return err
