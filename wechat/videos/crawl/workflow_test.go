@@ -21,11 +21,12 @@ import (
 
 	"github.com/darkerjoe/liongo-modules/browser"
 	"github.com/darkerjoe/lionrpa-workflows/wechat/internal/platform"
+	"github.com/darkerjoe/lionrpa/account"
 	"github.com/darkerjoe/lionrpa/channel"
 	"github.com/darkerjoe/lionrpa/engine"
 	"github.com/darkerjoe/lionrpa/human"
-	rpaflow "github.com/darkerjoe/lionrpa/workflow"
 	"github.com/darkerjoe/lionrpa/web"
+	rpaflow "github.com/darkerjoe/lionrpa/workflow"
 )
 
 func TestCrawlMetadata(t *testing.T) {
@@ -45,6 +46,7 @@ func TestCrawlRejectsInvalidInput(t *testing.T) {
 	wf := New()
 	cases := [][]byte{
 		[]byte(`{`),
+		[]byte(`{}`),
 		[]byte(`{"max_items":-1}`),
 		[]byte(`{"max_items":101}`),
 	}
@@ -63,8 +65,8 @@ func TestCrawlPublishedVideos(t *testing.T) {
 	wf.loginURL = server.URL + "/login.html"
 	wf.uiTimeout = 10 * time.Second
 
-	eng := newTestEngine(t, wf, chrome)
-	input, err := json.Marshal(Input{MaxItems: 2, MatchTitle: "第二条"})
+	eng, accountID := newTestEngine(t, wf, chrome)
+	input, err := json.Marshal(Input{AccountID: accountID, MaxItems: 2, MatchTitle: "第二条"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,10 +111,14 @@ func TestCrawlNeedsHumanForLogin(t *testing.T) {
 	wf.loginWait = 500 * time.Millisecond
 	wf.pollInterval = 20 * time.Millisecond
 
-	eng := newTestEngine(t, wf, chrome)
+	eng, accountID := newTestEngine(t, wf, chrome)
+	input, err := json.Marshal(Input{AccountID: accountID})
+	if err != nil {
+		t.Fatal(err)
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	result, err := eng.Run(ctx, wf.Name(), []byte(`{}`))
+	result, err := eng.Run(ctx, wf.Name(), input)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
@@ -128,8 +134,20 @@ func TestCrawlNeedsHumanForLogin(t *testing.T) {
 	}
 }
 
-func newTestEngine(t *testing.T, wf *CrawlWorkflow, chrome string) *engine.Engine {
+func newTestEngine(t *testing.T, wf *CrawlWorkflow, chrome string) (*engine.Engine, string) {
 	t.Helper()
+	ctx := context.Background()
+	store, err := account.NewFileStore(t.TempDir())
+	if err != nil {
+		t.Fatalf("NewFileStore: %v", err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	acct, err := store.Create(ctx, account.CreateInput{
+		ConsumerID: "workflow-test", Platform: "wechat", Product: "videos", Label: "test",
+	})
+	if err != nil {
+		t.Fatalf("account.Create: %v", err)
+	}
 	manager, err := browser.NewManager(browser.ManagerOptions{
 		ExecutablePath:      chrome,
 		AutoDownloadBrowser: false,
@@ -142,7 +160,11 @@ func newTestEngine(t *testing.T, wf *CrawlWorkflow, chrome string) *engine.Engin
 		t.Fatalf("NewManager: %v", err)
 	}
 	t.Cleanup(func() { _ = manager.Close() })
-	webChannel, err := web.New(manager, web.Options{})
+	accountManager, err := web.LoadAccounts(ctx, store, manager)
+	if err != nil {
+		t.Fatalf("web.LoadAccounts: %v", err)
+	}
+	webChannel, err := web.New(manager, web.Options{Accounts: accountManager})
 	if err != nil {
 		t.Fatalf("web.New: %v", err)
 	}
@@ -153,7 +175,7 @@ func newTestEngine(t *testing.T, wf *CrawlWorkflow, chrome string) *engine.Engin
 	if err != nil {
 		t.Fatalf("engine.New: %v", err)
 	}
-	return eng
+	return eng, acct.ID
 }
 
 func newMockListServer(t *testing.T) *httptest.Server {

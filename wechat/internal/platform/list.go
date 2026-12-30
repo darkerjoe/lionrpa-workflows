@@ -35,8 +35,8 @@ type Video struct {
 
 // ListOptions selects the Shadow Root and list item markers.
 type ListOptions struct {
-	ShadowHost   string
-	ItemSelector string
+	ShadowHost    string
+	ItemSelector  string
 	TitleSelector string
 }
 

@@ -12,8 +12,8 @@ package publish
 import (
 	"context"
 
-	"github.com/darkerjoe/lionrpa/human"
 	"github.com/darkerjoe/lionrpa-workflows/wechat/internal/platform"
+	"github.com/darkerjoe/lionrpa/human"
 	rpaflow "github.com/darkerjoe/lionrpa/workflow"
 )
 

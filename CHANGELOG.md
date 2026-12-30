@@ -1,6 +1,6 @@
 # 变更记录
 
-## 未发布
+## 0.4.0 - 2026-12-30
 
 - 文档统一迁出代码仓库，改由 `C:\doc-workspace\lionrpa\workflows\` 作为权威入口；
 - 删除空的 publish/crawl 动作占位目录，等真实 workflow 实现时再创建；
@@ -11,7 +11,9 @@
 - 实现只读首版 `wechat/videos/crawl`（`wechat.videos.crawl`）：列表读取、max_items、match_title 回填匹配；
 - 增加 crawl 的 Windows/Linux + Chrome mock 平台测试；
 - publish 发布后自动读取列表并按标题回填平台视频 ID/链接，输出 `backfill_confirmed`；
-- 抽取共享列表读取逻辑到 `wechat/internal/platform`。
+- 抽取共享列表读取逻辑到 `wechat/internal/platform`；
+- publish `0.3.0`、crawl `0.2.0` 输入改为 `account_id`，不再接受裸 `profile`；
+- 测试通过账号文件注册表和持久 Profile 驱动。
 
 ## 0.1.0 - 2026-12-30
 

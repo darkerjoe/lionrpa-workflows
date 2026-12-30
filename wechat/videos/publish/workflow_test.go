@@ -22,12 +22,13 @@ import (
 	"time"
 
 	"github.com/darkerjoe/liongo-modules/browser"
+	"github.com/darkerjoe/lionrpa-workflows/wechat/internal/platform"
+	"github.com/darkerjoe/lionrpa/account"
 	"github.com/darkerjoe/lionrpa/channel"
 	"github.com/darkerjoe/lionrpa/engine"
 	"github.com/darkerjoe/lionrpa/human"
-	"github.com/darkerjoe/lionrpa-workflows/wechat/internal/platform"
-	rpaflow "github.com/darkerjoe/lionrpa/workflow"
 	"github.com/darkerjoe/lionrpa/web"
+	rpaflow "github.com/darkerjoe/lionrpa/workflow"
 )
 
 func TestWorkflowMetadata(t *testing.T) {
@@ -88,29 +89,7 @@ func TestPublishWorkflowPublishesToMockPlatform(t *testing.T) {
 	wf.publishTimeout = 10 * time.Second
 	wf.uploadTimeout = 10 * time.Second
 
-	manager, err := browser.NewManager(browser.ManagerOptions{
-		ExecutablePath:      chrome,
-		AutoDownloadBrowser: false,
-		UserDataRoot:        t.TempDir(),
-		Headless:            true,
-		NoSandbox:           true,
-		MaxWorkers:          1,
-	})
-	if err != nil {
-		t.Fatalf("NewManager: %v", err)
-	}
-	t.Cleanup(func() { _ = manager.Close() })
-	webChannel, err := web.New(manager, web.Options{})
-	if err != nil {
-		t.Fatalf("web.New: %v", err)
-	}
-	eng, err := engine.New(engine.Options{
-		Channels:  []channel.Channel{webChannel},
-		Workflows: []rpaflow.Workflow{wf},
-	})
-	if err != nil {
-		t.Fatalf("engine.New: %v", err)
-	}
+	eng, accountID := newTestEngine(t, wf, chrome)
 
 	dir := t.TempDir()
 	video := filepath.Join(dir, "video.mp4")
@@ -122,10 +101,11 @@ func TestPublishWorkflowPublishesToMockPlatform(t *testing.T) {
 		t.Fatalf("write cover: %v", err)
 	}
 	input, err := json.Marshal(Input{
-		Video:  video,
-		Cover:  cover,
-		Title:  "深更半夜发个包",
-		Topics: []string{"深夜", "包", "打工人"},
+		AccountID: accountID,
+		Video:     video,
+		Cover:     cover,
+		Title:     "深更半夜发个包",
+		Topics:    []string{"深夜", "包", "打工人"},
 	})
 	if err != nil {
 		t.Fatalf("marshal input: %v", err)
@@ -172,9 +152,9 @@ func TestPublishWorkflowDryRun(t *testing.T) {
 	wf.publishTimeout = 10 * time.Second
 	wf.pollInterval = 50 * time.Millisecond
 
-	eng := newTestEngine(t, wf, chrome)
+	eng, accountID := newTestEngine(t, wf, chrome)
 	video := writeTempFile(t, "video.mp4", "video")
-	input, err := json.Marshal(Input{Video: video, Title: "dry-run", DryRun: true})
+	input, err := json.Marshal(Input{AccountID: accountID, Video: video, Title: "dry-run", DryRun: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -203,9 +183,9 @@ func TestPublishWorkflowNeedsHumanForLogin(t *testing.T) {
 	wf.loginWait = 500 * time.Millisecond
 	wf.pollInterval = 20 * time.Millisecond
 
-	eng := newTestEngine(t, wf, chrome)
+	eng, accountID := newTestEngine(t, wf, chrome)
 	video := writeTempFile(t, "video.mp4", "video")
-	input, err := json.Marshal(Input{Video: video, Title: "login"})
+	input, err := json.Marshal(Input{AccountID: accountID, Video: video, Title: "login"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -227,8 +207,20 @@ func TestPublishWorkflowNeedsHumanForLogin(t *testing.T) {
 	}
 }
 
-func newTestEngine(t *testing.T, wf *PublishWorkflow, chrome string) *engine.Engine {
+func newTestEngine(t *testing.T, wf *PublishWorkflow, chrome string) (*engine.Engine, string) {
 	t.Helper()
+	ctx := context.Background()
+	store, err := account.NewFileStore(t.TempDir())
+	if err != nil {
+		t.Fatalf("NewFileStore: %v", err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	acct, err := store.Create(ctx, account.CreateInput{
+		ConsumerID: "workflow-test", Platform: "wechat", Product: "videos", Label: "test",
+	})
+	if err != nil {
+		t.Fatalf("account.Create: %v", err)
+	}
 	manager, err := browser.NewManager(browser.ManagerOptions{
 		ExecutablePath:      chrome,
 		AutoDownloadBrowser: false,
@@ -241,7 +233,11 @@ func newTestEngine(t *testing.T, wf *PublishWorkflow, chrome string) *engine.Eng
 		t.Fatalf("NewManager: %v", err)
 	}
 	t.Cleanup(func() { _ = manager.Close() })
-	webChannel, err := web.New(manager, web.Options{})
+	accountManager, err := web.LoadAccounts(ctx, store, manager)
+	if err != nil {
+		t.Fatalf("web.LoadAccounts: %v", err)
+	}
+	webChannel, err := web.New(manager, web.Options{Accounts: accountManager})
 	if err != nil {
 		t.Fatalf("web.New: %v", err)
 	}
@@ -252,7 +248,7 @@ func newTestEngine(t *testing.T, wf *PublishWorkflow, chrome string) *engine.Eng
 	if err != nil {
 		t.Fatalf("engine.New: %v", err)
 	}
-	return eng
+	return eng, acct.ID
 }
 
 func writeTempFile(t *testing.T, name, contents string) string {

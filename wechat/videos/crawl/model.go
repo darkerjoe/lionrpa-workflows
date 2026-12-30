@@ -16,7 +16,7 @@ import (
 
 // Input is the JSON input accepted by the 视频号 published-video crawl workflow.
 type Input struct {
-	Profile    string `json:"profile,omitempty"`
+	AccountID  string `json:"account_id"`
 	MaxItems   int    `json:"max_items,omitempty"`
 	MatchTitle string `json:"match_title,omitempty"`
 }
@@ -46,8 +46,9 @@ type Output struct {
 var inputSchema = json.RawMessage(`{
   "type": "object",
   "additionalProperties": false,
+  "required": ["account_id"],
   "properties": {
-    "profile": {"type": "string", "description": "Optional browser Profile name"},
+    "account_id": {"type": "string", "minLength": 1, "description": "Execution account ID from RPA account registry"},
     "max_items": {
       "type": "integer",
       "minimum": 1,

@@ -47,13 +47,13 @@ type PublishWorkflow struct {
 	titleInput      string
 	descriptionArea string
 
-	loginWait      time.Duration
-	uploadTimeout  time.Duration
-	uiTimeout      time.Duration
-	publishTimeout time.Duration
+	loginWait       time.Duration
+	uploadTimeout   time.Duration
+	uiTimeout       time.Duration
+	publishTimeout  time.Duration
 	backfillTimeout time.Duration
-	coverWait      time.Duration
-	pollInterval   time.Duration
+	coverWait       time.Duration
+	pollInterval    time.Duration
 }
 
 // New returns the 视频号 publish workflow with production platform settings.
@@ -81,7 +81,7 @@ func New() *PublishWorkflow {
 func (w *PublishWorkflow) Name() string { return "wechat.videos.publish" }
 
 // Version returns the workflow version.
-func (w *PublishWorkflow) Version() string { return "0.2.0" }
+func (w *PublishWorkflow) Version() string { return "0.3.0" }
 
 // Description explains what the workflow does.
 func (w *PublishWorkflow) Description() string {
@@ -120,7 +120,7 @@ func (w *PublishWorkflow) Run(
 		return failed(err)
 	}
 
-	session, err := env.Open(ctx, w.channelName, channel.OpenOptions{Profile: input.Profile})
+	session, err := env.Open(ctx, w.channelName, channel.OpenOptions{AccountID: input.AccountID})
 	if err != nil {
 		return failed(fmt.Errorf("open %s channel: %w", w.channelName, err))
 	}
@@ -206,6 +206,10 @@ func failed(err error) (rpaflow.Result, error) {
 }
 
 func prepareInput(input *Input) ([]string, error) {
+	input.AccountID = strings.TrimSpace(input.AccountID)
+	if input.AccountID == "" {
+		return nil, errors.New("account_id is required")
+	}
 	if strings.TrimSpace(input.Title) == "" {
 		return nil, errors.New("title is required")
 	}

@@ -23,14 +23,14 @@ import (
 )
 
 const (
-	defaultChannelName  = "web"
-	defaultContentURL   = "https://channels.weixin.qq.com/platform/post/list"
-	defaultLoginURL     = "https://channels.weixin.qq.com/login.html"
-	defaultShadowHost   = "wujie-app"
-	defaultItemSelector = "[data-video-item]"
+	defaultChannelName   = "web"
+	defaultContentURL    = "https://channels.weixin.qq.com/platform/post/list"
+	defaultLoginURL      = "https://channels.weixin.qq.com/login.html"
+	defaultShadowHost    = "wujie-app"
+	defaultItemSelector  = "[data-video-item]"
 	defaultTitleSelector = "[data-video-title]"
-	defaultMaxItems     = 20
-	maxAllowedItems     = 100
+	defaultMaxItems      = 20
+	maxAllowedItems      = 100
 )
 
 // CrawlWorkflow reads the authenticated 视频号助手 published-video list.
@@ -53,15 +53,15 @@ type CrawlWorkflow struct {
 // New returns the first read-only crawl workflow with production defaults.
 func New() *CrawlWorkflow {
 	return &CrawlWorkflow{
-		channelName:  defaultChannelName,
-		contentURL:   defaultContentURL,
-		loginURL:     defaultLoginURL,
-		shadowHost:   defaultShadowHost,
-		itemSelector: defaultItemSelector,
+		channelName:   defaultChannelName,
+		contentURL:    defaultContentURL,
+		loginURL:      defaultLoginURL,
+		shadowHost:    defaultShadowHost,
+		itemSelector:  defaultItemSelector,
 		titleSelector: defaultTitleSelector,
-		uiTimeout:    30 * time.Second,
-		loginWait:    2 * time.Minute,
-		pollInterval: 500 * time.Millisecond,
+		uiTimeout:     30 * time.Second,
+		loginWait:     2 * time.Minute,
+		pollInterval:  500 * time.Millisecond,
 	}
 }
 
@@ -69,7 +69,7 @@ func New() *CrawlWorkflow {
 func (w *CrawlWorkflow) Name() string { return "wechat.videos.crawl" }
 
 // Version returns the workflow version.
-func (w *CrawlWorkflow) Version() string { return "0.1.0" }
+func (w *CrawlWorkflow) Version() string { return "0.2.0" }
 
 // Description explains what the workflow does.
 func (w *CrawlWorkflow) Description() string {
@@ -110,8 +110,12 @@ func (w *CrawlWorkflow) Run(
 	if maxItems < 0 || maxItems > maxAllowedItems {
 		return failed(fmt.Errorf("max_items must be between 1 and %d", maxAllowedItems))
 	}
+	input.AccountID = strings.TrimSpace(input.AccountID)
+	if input.AccountID == "" {
+		return failed(errors.New("account_id is required"))
+	}
 
-	session, err := env.Open(ctx, w.channelName, channel.OpenOptions{Profile: input.Profile})
+	session, err := env.Open(ctx, w.channelName, channel.OpenOptions{AccountID: input.AccountID})
 	if err != nil {
 		return failed(fmt.Errorf("open %s channel: %w", w.channelName, err))
 	}
