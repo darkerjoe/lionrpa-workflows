@@ -75,6 +75,9 @@ func TestLoadExampleAndWorkflowBuilders(t *testing.T) {
 	if _, err := cfg.MerchantsWorkflow(); err != nil {
 		t.Fatalf("MerchantsWorkflow: %v", err)
 	}
+	if _, err := cfg.AccountsWorkflow(); err != nil {
+		t.Fatalf("AccountsWorkflow: %v", err)
+	}
 
 	path := filepath.Join(t.TempDir(), "wechat.json")
 	if err := os.WriteFile(path, data, 0o600); err != nil {
@@ -101,6 +104,7 @@ func TestLoadRejectsInvalidConfig(t *testing.T) {
 		{"store channel", `{"store":{"channel":""}}`},
 		{"store leader tab", `{"store":{"leaders":{"period_tab_label":""}}}`},
 		{"store product limit", `{"store":{"leader_products":{"default_max_items":500,"max_allowed_items":100}}}`},
+		{"store accounts path", `{"store":{"accounts":{"switch_list_path":""}}}`},
 		{"trailing value", `{} {}`},
 	}
 	for _, tc := range cases {

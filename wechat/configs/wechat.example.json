@@ -94,6 +94,14 @@
       "goods_page_size": 50,
       "max_goods_pages": 100,
       "goods_settle": "5s"
+    },
+    "accounts": {
+      "login_url": "https://store.weixin.qq.com/shop?fromScene=6",
+      "home_url": "https://store.weixin.qq.com/shop/home",
+      "login_cookie": "biz_magic",
+      "switch_list_path": "/shop-faas/mmecnodelogin/session/getShopSwitchList?token=&lang=zh_CN",
+      "credential_cookie": "biz_magic",
+      "credential_header": "biz_magic"
     }
   }
 }

@@ -44,6 +44,8 @@ const (
 	DefaultMerchantsBasicInfoURL = "https://store.weixin.qq.com/shop/setting/home"
 	// DefaultMerchantsGoodsURL is the shop goods-list page.
 	DefaultMerchantsGoodsURL = "https://store.weixin.qq.com/shop/goods/list"
+	// DefaultMerchantsSwitchListPath is the merchant shop-switcher list API.
+	DefaultMerchantsSwitchListPath = "/shop-faas/mmecnodelogin/session/getShopSwitchList?token=&lang=zh_CN"
 	// DefaultAgencyLoginCookie is set by the alliance-agency login.
 	DefaultAgencyLoginCookie = "mcn_magic"
 	// DefaultMerchantLoginCookie is set by the shop login.
@@ -126,6 +128,42 @@ func DefaultLeaderProductsOptions() LeaderProductsOptions {
 		DefaultMaxItems: DefaultMaxItems,
 		MaxAllowedItems: MaxAllowedItems,
 	}
+}
+
+// AccountsOptions configures wechat.store.accounts.
+type AccountsOptions struct {
+	Common           CommonOptions
+	LoginURL         string
+	HomeURL          string
+	LoginCookie      string
+	SwitchListPath   string
+	CredentialCookie string
+	CredentialHeader string
+}
+
+// DefaultAccountsOptions returns defaults for the shop account-list workflow.
+func DefaultAccountsOptions() AccountsOptions {
+	return AccountsOptions{
+		Common:           DefaultCommonOptions(),
+		LoginURL:         DefaultMerchantsLoginURL,
+		HomeURL:          DefaultMerchantsHomeURL,
+		LoginCookie:      DefaultMerchantLoginCookie,
+		SwitchListPath:   DefaultMerchantsSwitchListPath,
+		CredentialCookie: DefaultMerchantLoginCookie,
+		CredentialHeader: DefaultMerchantLoginCookie,
+	}
+}
+
+// Validate rejects incomplete account-list options.
+func (o AccountsOptions) Validate() error {
+	if err := o.Common.Validate(); err != nil {
+		return err
+	}
+	if o.LoginURL == "" || o.HomeURL == "" || o.LoginCookie == "" || o.SwitchListPath == "" ||
+		o.CredentialCookie == "" || o.CredentialHeader == "" {
+		return errInvalidOptions("account list options are incomplete")
+	}
+	return nil
 }
 
 // MerchantsOptions configures wechat.merchants.crawl.

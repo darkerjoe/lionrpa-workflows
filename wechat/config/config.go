@@ -115,6 +115,7 @@ type StoreConfig struct {
 	Leaders        StoreLeadersConfig        `json:"leaders"`
 	LeaderProducts StoreLeaderProductsConfig `json:"leader_products"`
 	Merchants      StoreMerchantsConfig      `json:"merchants"`
+	Accounts       StoreAccountsConfig       `json:"accounts"`
 }
 
 // StoreLeadersConfig configures wechat.leaders.crawl.
@@ -148,6 +149,16 @@ type StoreMerchantsConfig struct {
 	GoodsSettle   coreconfig.Duration `json:"goods_settle"`
 }
 
+// StoreAccountsConfig configures wechat.store.accounts.
+type StoreAccountsConfig struct {
+	LoginURL         string `json:"login_url"`
+	HomeURL          string `json:"home_url"`
+	LoginCookie      string `json:"login_cookie"`
+	SwitchListPath   string `json:"switch_list_path"`
+	CredentialCookie string `json:"credential_cookie"`
+	CredentialHeader string `json:"credential_header"`
+}
+
 // Default returns the effective default configuration.
 func Default() File {
 	publishDefaults := publish.DefaultOptions()
@@ -157,6 +168,7 @@ func Default() File {
 	leadersDefaults := store.DefaultLeadersOptions()
 	leaderProductsDefaults := store.DefaultLeaderProductsOptions()
 	merchantDefaults := store.DefaultMerchantsOptions()
+	accountDefaults := store.DefaultAccountsOptions()
 	return File{
 		Publish: PublishConfig{
 			ChannelName:          publishDefaults.ChannelName,
@@ -254,6 +266,14 @@ func Default() File {
 				MaxGoodsPages: merchantDefaults.MaxGoodsPages,
 				GoodsSettle:   coreconfig.Duration(merchantDefaults.GoodsSettle),
 			},
+			Accounts: StoreAccountsConfig{
+				LoginURL:         accountDefaults.LoginURL,
+				HomeURL:          accountDefaults.HomeURL,
+				LoginCookie:      accountDefaults.LoginCookie,
+				SwitchListPath:   accountDefaults.SwitchListPath,
+				CredentialCookie: accountDefaults.CredentialCookie,
+				CredentialHeader: accountDefaults.CredentialHeader,
+			},
 		},
 	}
 }
@@ -343,6 +363,9 @@ func (c File) Validate() error {
 		return err
 	}
 	if _, err := store.NewMerchantsWithOptions(c.Store.MerchantsOptions()); err != nil {
+		return err
+	}
+	if _, err := store.NewAccountsWithOptions(c.Store.AccountsOptions()); err != nil {
 		return err
 	}
 	return nil
@@ -459,6 +482,19 @@ func (c StoreConfig) MerchantsOptions() store.MerchantsOptions {
 	}
 }
 
+// AccountsOptions converts the store accounts section to workflow options.
+func (c StoreConfig) AccountsOptions() store.AccountsOptions {
+	return store.AccountsOptions{
+		Common:           c.CommonOptions(),
+		LoginURL:         c.Accounts.LoginURL,
+		HomeURL:          c.Accounts.HomeURL,
+		LoginCookie:      c.Accounts.LoginCookie,
+		SwitchListPath:   c.Accounts.SwitchListPath,
+		CredentialCookie: c.Accounts.CredentialCookie,
+		CredentialHeader: c.Accounts.CredentialHeader,
+	}
+}
+
 // LoginOptions converts the file section to workflow options.
 func (c File) LoginOptions() login.Options {
 	return login.Options{
@@ -504,4 +540,9 @@ func (c File) LeaderProductsWorkflow() (*store.LeaderProductsWorkflow, error) {
 // MerchantsWorkflow builds the merchant workflow from the file.
 func (c File) MerchantsWorkflow() (*store.MerchantsWorkflow, error) {
 	return store.NewMerchantsWithOptions(c.Store.MerchantsOptions())
+}
+
+// AccountsWorkflow builds the shop business-account list workflow from the file.
+func (c File) AccountsWorkflow() (*store.AccountsWorkflow, error) {
+	return store.NewAccountsWithOptions(c.Store.AccountsOptions())
 }

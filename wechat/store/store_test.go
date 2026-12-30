@@ -28,8 +28,8 @@ import (
 )
 
 func TestStoreWorkflowMetadata(t *testing.T) {
-	workflows := []rpaflow.Workflow{NewLeaders(), NewLeaderProducts(), NewMerchants()}
-	want := []string{"wechat.leaders.crawl", "wechat.leader_products.crawl", "wechat.merchants.crawl"}
+	workflows := []rpaflow.Workflow{NewLeaders(), NewLeaderProducts(), NewMerchants(), NewAccounts()}
+	want := []string{"wechat.leaders.crawl", "wechat.leader_products.crawl", "wechat.merchants.crawl", "wechat.store.accounts"}
 	for i, wf := range workflows {
 		if wf.Name() != want[i] {
 			t.Fatalf("Name() = %q, want %q", wf.Name(), want[i])
@@ -44,7 +44,7 @@ func TestStoreWorkflowMetadata(t *testing.T) {
 }
 
 func TestStoreInvalidInput(t *testing.T) {
-	for _, wf := range []rpaflow.Workflow{NewLeaders(), NewLeaderProducts(), NewMerchants()} {
+	for _, wf := range []rpaflow.Workflow{NewLeaders(), NewLeaderProducts(), NewMerchants(), NewAccounts()} {
 		for _, input := range [][]byte{[]byte(`{`), []byte(`{}`)} {
 			if _, err := wf.Run(context.Background(), nil, input); err == nil {
 				t.Fatalf("%s.Run(%s) succeeded, want error", wf.Name(), input)
@@ -213,9 +213,21 @@ func TestStoreWorkflowsWithMockPages(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewMerchantsWithOptions: %v", err)
 	}
+	accounts, err := NewAccountsWithOptions(AccountsOptions{
+		Common:           common,
+		LoginURL:         server.URL + "/shop/login",
+		HomeURL:          server.URL + "/shop/home",
+		LoginCookie:      "biz_magic",
+		SwitchListPath:   "/shop-faas/mmecnodelogin/session/getShopSwitchList?token=&lang=zh_CN",
+		CredentialCookie: "biz_magic",
+		CredentialHeader: "biz_magic",
+	})
+	if err != nil {
+		t.Fatalf("NewAccountsWithOptions: %v", err)
+	}
 	eng, err := engine.New(engine.Options{
 		Channels:  []channel.Channel{webChannel},
-		Workflows: []rpaflow.Workflow{leaders, products, merchants},
+		Workflows: []rpaflow.Workflow{leaders, products, merchants, accounts},
 	})
 	if err != nil {
 		t.Fatalf("engine.New: %v", err)
@@ -286,6 +298,15 @@ func TestStoreWorkflowsWithMockPages(t *testing.T) {
 		merchantRecord["singleSalesVolume"] != 100.0 || merchantRecord["singleEvaluation"] != 5.0 ||
 		merchantRecord["uid"] != "wx_test_shop" || merchantRecord["logo"] != "https://example.test/logo.png" {
 		t.Fatalf("merchant record = %#v", merchantRecord)
+	}
+
+	var accountsOutput Envelope
+	if err := json.Unmarshal(run(accounts.Name(), merchant.ID, map[string]string{"account_id": merchant.ID}), &accountsOutput); err != nil {
+		t.Fatalf("decode accounts output: %v", err)
+	}
+	if len(accountsOutput.Records) != 2 || accountsOutput.Records[0]["uid"] != "wx_test_shop" ||
+		accountsOutput.Records[1]["uid"] != "wx_other" || accountsOutput.Records[0]["title"] != "测试商家" {
+		t.Fatalf("accounts records = %#v", accountsOutput.Records)
 	}
 }
 
@@ -381,6 +402,15 @@ navs.forEach((li) => li.addEventListener('click', () => {
 	mux.HandleFunc("/shop/setting/home", func(w http.ResponseWriter, _ *http.Request) {
 		body := `<div>基础信息</div><div>账号信息</div><div>微信小店ID</div><div>wx_test_shop</div><img class="meta_pic" src="https://example.test/logo.png">`
 		writeStorePage(w, "biz_magic", `<div class="shop-info-popover"><div class="max-two-line">测试商家</div></div>`, body, "")
+	})
+	mux.HandleFunc("/shop-faas/mmecnodelogin/session/getShopSwitchList", func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("biz_magic") != "test" {
+			w.WriteHeader(http.StatusUnauthorized)
+			_, _ = w.Write([]byte(`{"code":200004,"msg":"biz magic invalid"}`))
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"code":0,"list":[{"appid":"wx_test_shop","nickname":"测试商家","headimgurl":"https://example.test/logo.png"},{"appid":"wx_other","nickname":"另一商家","headimgurl":"https://example.test/other.png"}]}`))
 	})
 	mux.HandleFunc("/shop/goods/list", func(w http.ResponseWriter, _ *http.Request) {
 		body := `<div>商品列表</div><div>共2条</div>
