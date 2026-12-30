@@ -1,5 +1,15 @@
 # 变更记录
 
+## 0.27.0 - 2026-12-31
+
+- `wechat.videos.crawl` 升级为 `0.5.0`：
+  - 已发布内容列表改用视频号助手页面自身的数据接口 `post/post_list`，不再依赖 mock DOM 选择器；
+  - 输出 `platform_id`、短标题/完整描述、发布时间、封面、播放/点赞/评论/分享/收藏指标、平台评论列表；
+  - 支持 `content_list_path`、`post_page_size`、`max_pages` 配置；
+  - 新增 `total_count`，并保留 `visible_count`/`truncated`；
+  - 真实账号验证：`芯造新能源`、视频号ID `sphqYwubxwESsst`、3 条已发布内容、totalCount=3、关注者 4；
+  - 该账号 3 条内容评论数均为 0；评论解析已通过 mock 验证，尚需有评论账号做真实评论验证。
+
 ## 0.26.0 - 2026-12-31
 
 - `wechat.videos.crawl` 升级为 `0.4.0`：

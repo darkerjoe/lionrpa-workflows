@@ -25,6 +25,7 @@ import (
 const (
 	defaultChannelName           = "web"
 	defaultContentURL            = "https://channels.weixin.qq.com/platform/post/list"
+	defaultContentListPath       = "/micro/content/cgi-bin/mmfinderassistant-bin/post/post_list"
 	defaultProfileURL            = "https://channels.weixin.qq.com/platform"
 	defaultLoginURL              = "https://channels.weixin.qq.com/login.html"
 	defaultProfileNameSelector   = ".finder-nickname"
@@ -47,12 +48,15 @@ const (
 	defaultLoginPathContains     = "/login"
 	defaultMaxItems              = 20
 	maxAllowedItems              = 100
+	defaultPostPageSize          = 20
+	defaultMaxPages              = 100
 )
 
 // Options configures the 视频号 crawl workflow. Zero values use safe defaults.
 type Options struct {
 	ChannelName           string
 	ContentURL            string
+	ContentListPath       string
 	ProfileURL            string
 	LoginURL              string
 	ShadowHost            string
@@ -78,6 +82,8 @@ type Options struct {
 	PollInterval          time.Duration
 	DefaultMaxItems       int
 	MaxAllowedItems       int
+	PostPageSize          int
+	MaxPages              int
 }
 
 // DefaultOptions returns the built-in production defaults. Application
@@ -86,6 +92,7 @@ func DefaultOptions() Options {
 	return Options{
 		ChannelName:           defaultChannelName,
 		ContentURL:            defaultContentURL,
+		ContentListPath:       defaultContentListPath,
 		ProfileURL:            defaultProfileURL,
 		LoginURL:              defaultLoginURL,
 		ShadowHost:            defaultShadowHost,
@@ -111,6 +118,8 @@ func DefaultOptions() Options {
 		PollInterval:          500 * time.Millisecond,
 		DefaultMaxItems:       defaultMaxItems,
 		MaxAllowedItems:       maxAllowedItems,
+		PostPageSize:          defaultPostPageSize,
+		MaxPages:              defaultMaxPages,
 	}
 }
 
@@ -121,6 +130,9 @@ func (o Options) withDefaults() Options {
 	}
 	if o.ContentURL == "" {
 		o.ContentURL = defaults.ContentURL
+	}
+	if o.ContentListPath == "" {
+		o.ContentListPath = defaults.ContentListPath
 	}
 	if o.ProfileURL == "" {
 		o.ProfileURL = defaults.ProfileURL
@@ -197,6 +209,12 @@ func (o Options) withDefaults() Options {
 	if o.MaxAllowedItems == 0 {
 		o.MaxAllowedItems = defaults.MaxAllowedItems
 	}
+	if o.PostPageSize == 0 {
+		o.PostPageSize = defaults.PostPageSize
+	}
+	if o.MaxPages == 0 {
+		o.MaxPages = defaults.MaxPages
+	}
 	return o
 }
 
@@ -208,7 +226,7 @@ func (o Options) validateRaw() error {
 }
 
 func (o Options) validate() error {
-	if o.ChannelName == "" || o.ContentURL == "" || o.ProfileURL == "" || o.LoginURL == "" || o.ShadowHost == "" ||
+	if o.ChannelName == "" || o.ContentURL == "" || o.ContentListPath == "" || o.ProfileURL == "" || o.LoginURL == "" || o.ShadowHost == "" ||
 		o.ProfileNameSelector == "" || o.ProfileIDSelector == "" || o.ProfileMetricSelector == "" ||
 		o.ProfileVideoLabel == "" || o.ProfileFollowersLabel == "" ||
 		o.ItemSelector == "" || o.TitleSelector == "" || o.PlatformIDAttribute == "" ||
@@ -219,6 +237,9 @@ func (o Options) validate() error {
 	}
 	if o.UITimeout <= 0 || o.LoginWait <= 0 || o.PollInterval <= 0 {
 		return errors.New("crawl: timeout options must be positive")
+	}
+	if o.PostPageSize < 1 || o.MaxPages < 1 {
+		return errors.New("crawl: post page size and max pages must be positive")
 	}
 	if o.DefaultMaxItems <= 0 || o.MaxAllowedItems <= 0 || o.DefaultMaxItems > o.MaxAllowedItems {
 		return errors.New("crawl: max_items options are invalid")
@@ -232,6 +253,7 @@ type CrawlWorkflow struct {
 	channelName string
 
 	contentURL            string
+	contentListPath       string
 	profileURL            string
 	loginURL              string
 	shadowHost            string
@@ -256,6 +278,8 @@ type CrawlWorkflow struct {
 
 	defaultMaxItems int
 	maxAllowedItems int
+	postPageSize    int
+	maxPages        int
 
 	uiTimeout    time.Duration
 	loginWait    time.Duration
@@ -283,6 +307,7 @@ func newCrawlWorkflow(opts Options) *CrawlWorkflow {
 	return &CrawlWorkflow{
 		channelName:           opts.ChannelName,
 		contentURL:            opts.ContentURL,
+		contentListPath:       opts.ContentListPath,
 		profileURL:            opts.ProfileURL,
 		loginURL:              opts.LoginURL,
 		shadowHost:            opts.ShadowHost,
@@ -305,6 +330,8 @@ func newCrawlWorkflow(opts Options) *CrawlWorkflow {
 		loginPathContains:     opts.LoginPathContains,
 		defaultMaxItems:       opts.DefaultMaxItems,
 		maxAllowedItems:       opts.MaxAllowedItems,
+		postPageSize:          opts.PostPageSize,
+		maxPages:              opts.MaxPages,
 		uiTimeout:             opts.UITimeout,
 		loginWait:             opts.LoginWait,
 		pollInterval:          opts.PollInterval,
@@ -315,7 +342,7 @@ func newCrawlWorkflow(opts Options) *CrawlWorkflow {
 func (w *CrawlWorkflow) Name() string { return "wechat.videos.crawl" }
 
 // Version returns the workflow version.
-func (w *CrawlWorkflow) Version() string { return "0.4.0" }
+func (w *CrawlWorkflow) Version() string { return "0.5.0" }
 
 // Description explains what the workflow does.
 func (w *CrawlWorkflow) Description() string {
@@ -390,54 +417,31 @@ func (w *CrawlWorkflow) Run(
 	if err := page.Navigate(ctx, w.contentURL); err != nil {
 		return failed(fmt.Errorf("open content list: %w", err))
 	}
-	internalItems, err := platform.ListVideos(ctx, page, platform.ListOptions{
-		ShadowHost:           w.shadowHost,
-		ItemSelector:         w.itemSelector,
-		TitleSelector:        w.titleSelector,
-		PlatformIDAttribute:  w.platformIDAttribute,
-		StatusAttribute:      w.statusAttribute,
-		PublishedAtAttribute: w.publishedAtAttribute,
-		LinkSelector:         w.linkSelector,
-		ImageSelector:        w.imageSelector,
-		MetricSelector:       w.metricSelector,
-		MetricNameAttribute:  w.metricNameAttribute,
-		MetricValueAttribute: w.metricValueAttribute,
-	})
+	items, visibleCount, totalCount, err := w.listPublished(ctx, page, maxItems)
 	if err != nil {
 		return failed(err)
 	}
-	items := make([]Video, 0, len(internalItems))
-	for _, item := range internalItems {
-		items = append(items, Video{
-			PlatformID:  item.PlatformID,
-			Title:       item.Title,
-			Status:      item.Status,
-			PublishedAt: item.PublishedAt,
-			URL:         item.URL,
-			CoverURL:    item.CoverURL,
-			Metrics:     item.Metrics,
-		})
+	if len(items) > maxItems {
+		items = items[:maxItems]
 	}
-
-	visibleCount := len(items)
-	truncated := visibleCount > maxItems
+	truncated := totalCount > len(items)
 	output := Output{
-		SourceURL:    page.URL(ctx),
+		SourceURL:    w.contentURL,
 		CapturedAt:   time.Now().UTC(),
 		Profile:      profile,
 		VisibleCount: visibleCount,
+		TotalCount:   totalCount,
 		Truncated:    truncated,
 		MatchTitle:   strings.TrimSpace(input.MatchTitle),
 	}
 	if output.MatchTitle != "" {
 		for _, item := range items {
-			if strings.TrimSpace(item.Title) == output.MatchTitle {
+			if strings.TrimSpace(item.Title) == output.MatchTitle ||
+				strings.TrimSpace(item.ShortTitle) == output.MatchTitle ||
+				strings.TrimSpace(item.Description) == output.MatchTitle {
 				output.Matched = append(output.Matched, item)
 			}
 		}
-	}
-	if truncated {
-		items = items[:maxItems]
 	}
 	output.Items = items
 

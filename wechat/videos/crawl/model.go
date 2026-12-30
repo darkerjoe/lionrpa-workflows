@@ -25,11 +25,14 @@ type Input struct {
 type Video struct {
 	PlatformID  string            `json:"platform_id,omitempty"`
 	Title       string            `json:"title"`
+	ShortTitle  string            `json:"short_title,omitempty"`
+	Description string            `json:"description,omitempty"`
 	Status      string            `json:"status,omitempty"`
 	PublishedAt string            `json:"published_at,omitempty"`
 	URL         string            `json:"url,omitempty"`
 	CoverURL    string            `json:"cover_url,omitempty"`
 	Metrics     map[string]string `json:"metrics,omitempty"`
+	Comments    []map[string]any  `json:"comments"`
 }
 
 // Profile is the public profile header of the logged-in 视频号.
@@ -46,6 +49,7 @@ type Output struct {
 	CapturedAt   time.Time `json:"captured_at"`
 	Profile      *Profile  `json:"profile,omitempty"`
 	VisibleCount int       `json:"visible_count"`
+	TotalCount   int       `json:"total_count"`
 	Truncated    bool      `json:"truncated"`
 	MatchTitle   string    `json:"match_title,omitempty"`
 	Matched      []Video   `json:"matched,omitempty"`

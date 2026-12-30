@@ -69,6 +69,7 @@ type PublishConfig struct {
 type CrawlConfig struct {
 	ChannelName           string              `json:"channel"`
 	ContentURL            string              `json:"content_url"`
+	ContentListPath       string              `json:"content_list_path"`
 	ProfileURL            string              `json:"profile_url"`
 	LoginURL              string              `json:"login_url"`
 	ShadowHost            string              `json:"shadow_host"`
@@ -94,6 +95,8 @@ type CrawlConfig struct {
 	PollInterval          coreconfig.Duration `json:"poll_interval"`
 	DefaultMaxItems       int                 `json:"default_max_items"`
 	MaxAllowedItems       int                 `json:"max_allowed_items"`
+	PostPageSize          int                 `json:"post_page_size"`
+	MaxPages              int                 `json:"max_pages"`
 }
 
 // LoginConfig configures wechat.videos.login.
@@ -214,6 +217,7 @@ func Default() File {
 		Crawl: CrawlConfig{
 			ChannelName:           crawlDefaults.ChannelName,
 			ContentURL:            crawlDefaults.ContentURL,
+			ContentListPath:       crawlDefaults.ContentListPath,
 			ProfileURL:            crawlDefaults.ProfileURL,
 			LoginURL:              crawlDefaults.LoginURL,
 			ShadowHost:            crawlDefaults.ShadowHost,
@@ -239,6 +243,8 @@ func Default() File {
 			PollInterval:          coreconfig.Duration(crawlDefaults.PollInterval),
 			DefaultMaxItems:       crawlDefaults.DefaultMaxItems,
 			MaxAllowedItems:       crawlDefaults.MaxAllowedItems,
+			PostPageSize:          crawlDefaults.PostPageSize,
+			MaxPages:              crawlDefaults.MaxPages,
 		},
 		Login: LoginConfig{
 			ChannelName:          loginDefaults.ChannelName,
@@ -433,6 +439,7 @@ func (c File) CrawlOptions() crawl.Options {
 	return crawl.Options{
 		ChannelName:           c.Crawl.ChannelName,
 		ContentURL:            c.Crawl.ContentURL,
+		ContentListPath:       c.Crawl.ContentListPath,
 		ProfileURL:            c.Crawl.ProfileURL,
 		LoginURL:              c.Crawl.LoginURL,
 		ShadowHost:            c.Crawl.ShadowHost,
@@ -458,6 +465,8 @@ func (c File) CrawlOptions() crawl.Options {
 		PollInterval:          c.Crawl.PollInterval.Std(),
 		DefaultMaxItems:       c.Crawl.DefaultMaxItems,
 		MaxAllowedItems:       c.Crawl.MaxAllowedItems,
+		PostPageSize:          c.Crawl.PostPageSize,
+		MaxPages:              c.Crawl.MaxPages,
 	}
 }
 

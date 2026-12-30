@@ -101,17 +101,18 @@ func TestCrawlPublishedVideos(t *testing.T) {
 	if err := json.Unmarshal(result.Output, &output); err != nil {
 		t.Fatalf("output: %v", err)
 	}
-	if output.VisibleCount != 3 || !output.Truncated || len(output.Items) != 2 {
-		t.Fatalf("counts = visible %d truncated %v items %d", output.VisibleCount, output.Truncated, len(output.Items))
+	if output.VisibleCount != 3 || output.TotalCount != 3 || !output.Truncated || len(output.Items) != 2 {
+		t.Fatalf("counts = visible %d total %d truncated %v items %d", output.VisibleCount, output.TotalCount, output.Truncated, len(output.Items))
 	}
 	if len(output.Matched) != 1 || output.Matched[0].Title != "第二条" {
 		t.Fatalf("matched = %#v", output.Matched)
 	}
 	first := output.Items[0]
-	if first.PlatformID != "video-1" || first.Title != "第一条" || first.Status != "published" || first.CoverURL == "" {
+	if first.PlatformID != "video-1" || first.Title != "第一条" || first.Status != "published" ||
+		first.CoverURL == "" || first.Description == "" || len(first.Comments) != 1 {
 		t.Fatalf("first item = %#v", first)
 	}
-	if first.Metrics["views"] != "100" || first.Metrics["likes"] != "5" {
+	if first.Metrics["views"] != "100" || first.Metrics["likes"] != "5" || first.Metrics["comments"] != "1" {
 		t.Fatalf("metrics = %#v", first.Metrics)
 	}
 	if output.Profile == nil || output.Profile.Name != "测试达人" || output.Profile.FinderID != "sph_test" ||
@@ -218,6 +219,11 @@ func newMockListServer(t *testing.T) *httptest.Server {
 	mux.HandleFunc("/platform/post/list", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		fmt.Fprint(w, `<!doctype html><html><body>
+<script>
+window._store = {userStore: {fakeUin: '12345', finder: {finderUsername: 'v2_test@finder'}}};
+localStorage.setItem('__ml::aid', '"test-aid"');
+localStorage.setItem('_finger_print_device_id', 'test-device');
+</script>
 <wujie-app></wujie-app>
 <script>
 customElements.define('wujie-app', class extends HTMLElement {
@@ -230,6 +236,72 @@ customElements.define('wujie-app', class extends HTMLElement {
   }
 });
 </script></body></html>`)
+	})
+	mux.HandleFunc("/micro/content/cgi-bin/mmfinderassistant-bin/post/post_list", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "method", http.StatusMethodNotAllowed)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, `{
+			"errCode": 0,
+			"errMsg": "request successful",
+			"data": {
+				"list": [
+					{
+						"commentList": [{"commentId": "c1", "content": "测试评论"}],
+						"objectId": "video-1",
+						"createTime": 1797804495,
+						"likeCount": 5,
+						"commentCount": 1,
+						"readCount": 100,
+						"forwardCount": 2,
+						"favCount": 3,
+						"status": 1,
+						"desc": {
+							"description": "第一条\\n#标签",
+							"shortTitle": [{"shortTitle": "第一条"}],
+							"media": [{"coverUrl": "https://example.test/cover-1.jpg", "thumbUrl": "https://example.test/thumb-1.jpg"}]
+						}
+					},
+					{
+						"commentList": [],
+						"objectId": "video-2",
+						"createTime": 1797718095,
+						"likeCount": 0,
+						"commentCount": 0,
+						"readCount": 200,
+						"forwardCount": 0,
+						"favCount": 0,
+						"status": 1,
+						"desc": {
+							"description": "第二条",
+							"shortTitle": [{"shortTitle": "第二条"}],
+							"media": [{"coverUrl": "https://example.test/cover-2.jpg", "thumbUrl": ""}]
+						}
+					},
+					{
+						"commentList": [],
+						"objectId": "video-3",
+						"createTime": 0,
+						"likeCount": 0,
+						"commentCount": 0,
+						"readCount": 0,
+						"forwardCount": 0,
+						"favCount": 0,
+						"status": 2,
+						"desc": {
+							"description": "第三条",
+							"shortTitle": [{"shortTitle": "第三条"}],
+							"media": []
+						}
+					}
+				],
+				"totalCount": 3,
+				"continueFlag": false,
+				"lastBuff": ""
+			}
+		}`)
 	})
 	mux.HandleFunc("/login.html", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
