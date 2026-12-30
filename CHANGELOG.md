@@ -13,7 +13,8 @@
 - publish 发布后自动读取列表并按标题回填平台视频 ID/链接，输出 `backfill_confirmed`；
 - 抽取共享列表读取逻辑到 `wechat/internal/platform`；
 - publish `0.3.0`、crawl `0.2.0` 输入改为 `account_id`，不再接受裸 `profile`；
-- 测试通过账号文件注册表和持久 Profile 驱动。
+- 测试通过账号文件注册表和持久 Profile 驱动；
+- 新增 `wechat/videos/login`（`wechat.videos.login`，0.1.0）：只读登录检查，可供 Account Keeper 使用。
 
 ## 0.1.0 - 2026-12-30
 

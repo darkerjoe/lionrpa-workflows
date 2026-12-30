@@ -5,7 +5,7 @@ LionRPA 的平台业务 workflow 仓库，独立于 RPA core 和业务消费方�
 > 本仓库只保留最小入口文档和代码。完整架构、API、测试、部署、运维和 ADR 统一放在：
 > `C:\doc-workspace\lionrpa\workflows\`
 >
-> 当前状态：`wechat/videos/publish`（含发布后自动回填）与只读首版 `wechat/videos/crawl` 已实现，输入使用 `account_id`；通过 Windows 与 Linux + Chrome stable 159 的 mock 平台测试。
+> 当前状态：`wechat/videos/publish`（含发布后自动回填）、只读首版 `wechat/videos/crawl` 与只读登录检查 `wechat/videos/login` 已实现，输入使用 `account_id`；通过 Windows 与 Linux + Chrome stable 159 的 mock 平台测试。
 
 ## 模块
 
@@ -19,9 +19,10 @@ xiaohongshu/     小红书平台 module
 ```text
 wechat/videos/publish    已实现（从 wechat-channels.publish 迁移）
 wechat/videos/crawl      已实现（只读首版，真实页面选择器待验证）
+wechat/videos/login      已实现（只读登录检查，可配合 Account Keeper）
 ```
 
-`publish`、`crawl` 只是当前首批 workflow，不是动作全集。workflow 输入使用 RPA 账号 ID（`account_id`），不接收裸 browser Profile；账号持久化与 dayushijie 用户绑定边界见 `C:\doc-workspace\lionrpa\docs\accounts.md`。完整目录规则见 `C:\doc-workspace\lionrpa\docs\workflow-layout.md`，发布流程说明见 `C:\doc-workspace\lionrpa\workflows\docs\wechat-videos-publish.md`。
+`publish`、`crawl`、`login` 只是当前首批 workflow，不是动作全集。workflow 输入使用 RPA 账号 ID（`account_id`），不接收裸 browser Profile；账号持久化与 dayushijie 用户绑定边界见 `C:\doc-workspace\lionrpa\docs\accounts.md`。完整目录规则见 `C:\doc-workspace\lionrpa\docs\workflow-layout.md`，发布流程说明见 `C:\doc-workspace\lionrpa\workflows\docs\wechat-videos-publish.md`，登录检查见 `C:\doc-workspace\lionrpa\workflows\docs\wechat-videos-login.md`。
 
 ## 相关仓库
 
