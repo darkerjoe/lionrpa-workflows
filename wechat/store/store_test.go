@@ -1,0 +1,382 @@
+// +----------------------------------------------------------------------
+// | LionRPA Workflows
+// +----------------------------------------------------------------------
+// | Copyright (c) 2026 darkerjoe
+// +----------------------------------------------------------------------
+// | Licensed ( MIT )
+// +----------------------------------------------------------------------
+// | Description: wechat/store/store_test
+// +----------------------------------------------------------------------
+package store
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"testing"
+	"time"
+
+	"github.com/darkerjoe/liongo-modules/browser"
+	"github.com/darkerjoe/lionrpa/account"
+	"github.com/darkerjoe/lionrpa/channel"
+	"github.com/darkerjoe/lionrpa/engine"
+	"github.com/darkerjoe/lionrpa/web"
+	rpaflow "github.com/darkerjoe/lionrpa/workflow"
+)
+
+func TestStoreWorkflowMetadata(t *testing.T) {
+	workflows := []rpaflow.Workflow{NewLeaders(), NewLeaderProducts(), NewMerchants()}
+	want := []string{"wechat.leaders.crawl", "wechat.leader_products.crawl", "wechat.merchants.crawl"}
+	for i, wf := range workflows {
+		if wf.Name() != want[i] {
+			t.Fatalf("Name() = %q, want %q", wf.Name(), want[i])
+		}
+		if !json.Valid(wf.InputSchema()) {
+			t.Fatalf("%s input schema is invalid", wf.Name())
+		}
+		if wf.Description() == "" {
+			t.Fatalf("%s description is empty", wf.Name())
+		}
+	}
+}
+
+func TestStoreInvalidInput(t *testing.T) {
+	for _, wf := range []rpaflow.Workflow{NewLeaders(), NewLeaderProducts(), NewMerchants()} {
+		for _, input := range [][]byte{[]byte(`{`), []byte(`{}`)} {
+			if _, err := wf.Run(context.Background(), nil, input); err == nil {
+				t.Fatalf("%s.Run(%s) succeeded, want error", wf.Name(), input)
+			}
+		}
+	}
+	if _, err := NewLeadersWithOptions(LeadersOptions{}); err == nil {
+		t.Fatal("empty leader options succeeded")
+	}
+}
+
+func TestParseLeaderMetrics(t *testing.T) {
+	text := `当前展示数据为2026-11-30 至 2026-12-29
+实时
+近7天
+近30天
+动销GMV
+￥169,850.41
+环比
+13.36%
+动销达人数
+23
+环比
+130.00%
+动销订单数
+12,967
+环比
+52.61%
+预估服务费
+￥34,515.22
+环比
+42.21%
+出单商品
+商品信息
+`
+	got := parseLeaderMetrics(text)
+	if got["dsGMV"] != 169850.41 || got["dsSales"] != 23.0 || got["dsOrder"] != 12967.0 || got["coverCharge"] != 34515.22 {
+		t.Fatalf("metrics = %#v", got)
+	}
+	if _, exists := got["title"]; exists {
+		t.Fatalf("unexpected title in metrics: %#v", got)
+	}
+	start, end := parsePeriodRange(text)
+	if start != "2026-11-30" || end != "2026-12-29" {
+		t.Fatalf("period = %q..%q", start, end)
+	}
+}
+
+func TestStoreWorkflowsWithMockPages(t *testing.T) {
+	server := newStoreMockServer(t)
+	chrome := testChromePath(t)
+	ctx := context.Background()
+	store, err := account.NewFileStore(t.TempDir())
+	if err != nil {
+		t.Fatalf("NewFileStore: %v", err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	leader, err := store.Create(ctx, account.CreateInput{
+		ConsumerID: "store-test", Platform: "wechat", Product: "store-agency", Label: "test-leader",
+	})
+	if err != nil {
+		t.Fatalf("create leader account: %v", err)
+	}
+	merchant, err := store.Create(ctx, account.CreateInput{
+		ConsumerID: "store-test", Platform: "wechat", Product: "store-shop", Label: "test-merchant",
+	})
+	if err != nil {
+		t.Fatalf("create merchant account: %v", err)
+	}
+
+	manager, err := browser.NewManager(browser.ManagerOptions{
+		ExecutablePath:      chrome,
+		AutoDownloadBrowser: false,
+		UserDataRoot:        t.TempDir(),
+		Headless:            true,
+		NoSandbox:           true,
+		MaxWorkers:          1,
+	})
+	if err != nil {
+		t.Fatalf("NewManager: %v", err)
+	}
+	t.Cleanup(func() { _ = manager.Close() })
+	accountManager, err := web.LoadAccounts(ctx, store, manager)
+	if err != nil {
+		t.Fatalf("web.LoadAccounts: %v", err)
+	}
+	webChannel, err := web.New(manager, web.Options{Accounts: accountManager})
+	if err != nil {
+		t.Fatalf("web.New: %v", err)
+	}
+
+	common := CommonOptions{
+		ChannelName:  "web",
+		ShadowHost:   "micro-app",
+		UITimeout:    10 * time.Second,
+		LoginWait:    200 * time.Millisecond,
+		PollInterval: 20 * time.Millisecond,
+	}
+	leaders, err := NewLeadersWithOptions(LeadersOptions{
+		Common:         common,
+		LoginURL:       server.URL + "/ec-agency/",
+		DataURL:        server.URL + "/ec-agency/data/home",
+		PeriodTabLabel: "近30天",
+		LoginCookie:    "mcn_magic",
+	})
+	if err != nil {
+		t.Fatalf("NewLeadersWithOptions: %v", err)
+	}
+	products, err := NewLeaderProductsWithOptions(LeaderProductsOptions{
+		Common:          common,
+		LoginURL:        server.URL + "/ec-agency/",
+		DataURL:         server.URL + "/ec-agency/goods/pool/target-goods",
+		SupplyTabLabel:  "商家供货",
+		LoginCookie:     "mcn_magic",
+		DefaultMaxItems: 10,
+		MaxAllowedItems: 20,
+	})
+	if err != nil {
+		t.Fatalf("NewLeaderProductsWithOptions: %v", err)
+	}
+	merchants, err := NewMerchantsWithOptions(MerchantsOptions{
+		Common:      common,
+		LoginURL:    server.URL + "/shop/login",
+		HomeURL:     server.URL + "/shop/home",
+		ProfileURL:  server.URL + "/shop/setting/profile",
+		GoodsURL:    server.URL + "/shop/goods/list",
+		LoginCookie: "biz_magic",
+	})
+	if err != nil {
+		t.Fatalf("NewMerchantsWithOptions: %v", err)
+	}
+	eng, err := engine.New(engine.Options{
+		Channels:  []channel.Channel{webChannel},
+		Workflows: []rpaflow.Workflow{leaders, products, merchants},
+	})
+	if err != nil {
+		t.Fatalf("engine.New: %v", err)
+	}
+
+	run := func(workflow, accountID string, input any) json.RawMessage {
+		t.Helper()
+		raw, err := json.Marshal(input)
+		if err != nil {
+			t.Fatalf("marshal input: %v", err)
+		}
+		result, err := eng.Run(ctx, workflow, raw)
+		if err != nil {
+			t.Fatalf("%s: %v", workflow, err)
+		}
+		if result.Status != rpaflow.StatusSucceeded {
+			t.Fatalf("%s status = %q", workflow, result.Status)
+		}
+		return result.Output
+	}
+
+	var leaderOutput Envelope
+	if err := json.Unmarshal(run(leaders.Name(), leader.ID, map[string]string{"account_id": leader.ID}), &leaderOutput); err != nil {
+		t.Fatalf("decode leader output: %v", err)
+	}
+	if leaderOutput.Period != "近30天" || leaderOutput.PeriodStart != "2026-11-30" || leaderOutput.PeriodEnd != "2026-12-29" {
+		t.Fatalf("leader period = %q %q..%q", leaderOutput.Period, leaderOutput.PeriodStart, leaderOutput.PeriodEnd)
+	}
+	if len(leaderOutput.Records) != 1 || leaderOutput.Records[0]["title"] != "测试团长" ||
+		leaderOutput.Records[0]["dsGMV"] != 100.5 || leaderOutput.Records[0]["dsSales"] != 3.0 {
+		t.Fatalf("leader records = %#v", leaderOutput.Records)
+	}
+
+	var productOutput Envelope
+	if err := json.Unmarshal(run(products.Name(), leader.ID, map[string]any{"account_id": leader.ID, "max_items": 1}), &productOutput); err != nil {
+		t.Fatalf("decode product output: %v", err)
+	}
+	if productOutput.VisibleCount != 2 || !productOutput.Truncated || len(productOutput.Records) != 1 {
+		t.Fatalf("product counts = visible %d truncated %v records %d", productOutput.VisibleCount, productOutput.Truncated, len(productOutput.Records))
+	}
+	first := productOutput.Records[0]
+	if first["uid"] != "10000000000001" || first["title"] != "测试商品A" || first["commissionRate"] != "50%" ||
+		first["commissionType"] != "2" || first["monthlySales"] != "252" || first["price"] != 9.9 {
+		t.Fatalf("first product = %#v", first)
+	}
+
+	var merchantOutput Envelope
+	if err := json.Unmarshal(run(merchants.Name(), merchant.ID, map[string]string{"account_id": merchant.ID}), &merchantOutput); err != nil {
+		t.Fatalf("decode merchant output: %v", err)
+	}
+	if len(merchantOutput.Records) != 1 {
+		t.Fatalf("merchant records = %#v", merchantOutput.Records)
+	}
+	merchantRecord := merchantOutput.Records[0]
+	if merchantRecord["title"] != "测试商家" || merchantRecord["experienceScore"] != "4.66" ||
+		merchantRecord["salesVolume"] != 366.0 || merchantRecord["durationText"] != "新店开张" ||
+		merchantRecord["isBrand"] != 0.0 || merchantRecord["productCount"] != 2.0 {
+		t.Fatalf("merchant record = %#v", merchantRecord)
+	}
+}
+
+func newStoreMockServer(t *testing.T) *httptest.Server {
+	t.Helper()
+	mux := http.NewServeMux()
+	mux.HandleFunc("/ec-agency/", func(w http.ResponseWriter, _ *http.Request) {
+		writeStorePage(w, "mcn_magic", "", `<h1>登录</h1>`, "")
+	})
+	mux.HandleFunc("/ec-agency/data/home", func(w http.ResponseWriter, _ *http.Request) {
+		body := `
+<div class="weui-desktop-tab"><ul>
+  <li class="weui-desktop-tab__nav weui-desktop-tab__nav_current">实时</li>
+  <li class="weui-desktop-tab__nav">近30天</li>
+</ul></div>
+<div id="period">当前展示数据为2026-12-01 至 2026-12-29</div>
+<div>动销GMV</div><div>￥100.50</div><div>环比</div><div>1.00%</div>
+<div>动销达人数</div><div>3</div><div>环比</div><div>2.00%</div>
+<div>动销订单数</div><div>12</div><div>环比</div><div>0.00%</div>
+<div>预估服务费</div><div>￥20.25</div><div>环比</div><div>1.00%</div>
+<div>出单商品</div>`
+		script := `const navs = [...root.querySelectorAll('.weui-desktop-tab__nav')];
+navs.forEach((li) => li.addEventListener('click', () => {
+  navs.forEach((x) => x.classList.remove('weui-desktop-tab__nav_current'));
+  li.classList.add('weui-desktop-tab__nav_current');
+  if ((li.textContent || '').trim() === '近30天') {
+    root.querySelector('#period').textContent = '当前展示数据为2026-11-30 至 2026-12-29';
+  }
+}));`
+		writeStorePage(w, "mcn_magic", `<div class="account-alias">测试团长</div>`, body, script)
+	})
+	mux.HandleFunc("/ec-agency/goods/pool/target-goods", func(w http.ResponseWriter, _ *http.Request) {
+		body := `
+<div class="weui-desktop-tab product-tab"><ul>
+  <li class="weui-desktop-tab__nav weui-desktop-tab__nav_current">商家供货</li>
+  <li class="weui-desktop-tab__nav">机构供货</li>
+</ul></div>
+<div>商品</div><div>达人佣金率</div><div>服务费率</div><div>月销量</div><div>操作</div>
+<table class="weui-desktop-table__core-table"><tbody>
+<tr>
+  <td>
+    <div class="goods-wrp">
+      <div class="goods-img" style="background-image: url('https://example.test/product-a.jpg');"></div>
+      <div class="goods-title" title="测试商品A">测试商品A</div>
+      <div class="guarantee-flag">包邮</div>
+      <div>¥9.90</div>
+      <div>测试商家</div>
+      <div>已售卖 100</div>
+      <div>推广时间 永久</div>
+      <div>商品编码 10000000000001 复制</div>
+      <div>预览</div>
+    </div>
+  </td>
+  <td>机构自行分配佣金 达人选品公开佣金率50%</td>
+  <td>55% 预估服务费 ¥5.44</td>
+  <td>252</td>
+</tr>
+<tr>
+  <td>
+    <div class="goods-wrp">
+      <div class="goods-img" style="background-image: url('https://example.test/product-b.jpg');"></div>
+      <div class="goods-title" title="测试商品B">测试商品B</div>
+      <div class="guarantee-flag">7天无理由</div>
+      <div>¥19.90</div>
+      <div>另一商家</div>
+      <div>已售卖 20</div>
+      <div>推广时间 2027-01-01</div>
+      <div>商品编码 10000000000002 复制</div>
+      <div>预览</div>
+    </div>
+  </td>
+  <td>机构自行分配佣金 达人选品公开佣金率20%</td>
+  <td>30% 预估服务费 ¥5.97</td>
+  <td>7</td>
+</tr>
+</tbody></table>`
+		writeStorePage(w, "mcn_magic", "", body, "")
+	})
+	mux.HandleFunc("/shop/login", func(w http.ResponseWriter, _ *http.Request) {
+		writeStorePage(w, "biz_magic", "", `<h1>登录</h1>`, "")
+	})
+	mux.HandleFunc("/shop/home", func(w http.ResponseWriter, _ *http.Request) {
+		writeStorePage(w, "biz_magic", `<div class="shop-info-popover"><div class="max-two-line">测试商家</div></div>`, `<div>店铺体验分</div><div>4.66</div>`, "")
+	})
+	mux.HandleFunc("/shop/setting/profile", func(w http.ResponseWriter, _ *http.Request) {
+		body := `<div>店铺管理店铺信息</div><div>测试商家</div>
+<div>店铺体验分</div><div>4.66</div><div>中</div>
+<div>已售</div><div>366</div>
+<div>开店时长</div><div>新店开张</div>
+<div>品牌认证</div><div>去申请品牌</div><div>去认证</div>`
+		writeStorePage(w, "biz_magic", `<div class="shop-info-popover"><div class="max-two-line">测试商家</div></div>`, body, "")
+	})
+	mux.HandleFunc("/shop/goods/list", func(w http.ResponseWriter, _ *http.Request) {
+		writeStorePage(w, "biz_magic", `<div class="shop-info-popover"><div class="max-two-line">测试商家</div></div>`, `<div>商品列表</div><div>共2条</div>`, "")
+	})
+	server := httptest.NewServer(mux)
+	t.Cleanup(server.Close)
+	return server
+}
+
+func writeStorePage(w http.ResponseWriter, cookieName, topHTML, bodyHTML, extraScript string) {
+	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: "test", Path: "/"})
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	encodedBody, err := json.Marshal("<micro-app-body>" + bodyHTML + "</micro-app-body>")
+	if err != nil {
+		panic(err)
+	}
+	fmt.Fprintf(w, `<!doctype html><html><body>%s<micro-app></micro-app>
+<script>
+customElements.define('micro-app', class extends HTMLElement {
+  connectedCallback() {
+    const root = this.attachShadow({mode: 'open'});
+    root.innerHTML = %s;
+    %s
+  }
+});
+</script></body></html>`, topHTML, encodedBody, extraScript)
+}
+
+func testChromePath(t *testing.T) string {
+	t.Helper()
+	if path := os.Getenv("LIONGO_BROWSER_PATH"); path != "" {
+		if _, err := os.Stat(path); err != nil {
+			t.Fatalf("LIONGO_BROWSER_PATH: %v", err)
+		}
+		return path
+	}
+	for _, path := range []string{
+		`C:\Program Files\Google\Chrome\Application\chrome.exe`,
+		`C:\Program Files (x86)\Google\Chrome\Application\chrome.exe`,
+		"/usr/bin/google-chrome",
+		"/usr/bin/google-chrome-stable",
+		"/usr/bin/chromium",
+		"/usr/bin/chromium-browser",
+		"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+	} {
+		if info, err := os.Stat(path); err == nil && !info.IsDir() {
+			return path
+		}
+	}
+	t.Skip("Chrome not available")
+	return ""
+}

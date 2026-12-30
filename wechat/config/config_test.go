@@ -66,6 +66,15 @@ func TestLoadExampleAndWorkflowBuilders(t *testing.T) {
 	if _, err := cfg.LoginWorkflow(); err != nil {
 		t.Fatalf("LoginWorkflow: %v", err)
 	}
+	if _, err := cfg.LeadersWorkflow(); err != nil {
+		t.Fatalf("LeadersWorkflow: %v", err)
+	}
+	if _, err := cfg.LeaderProductsWorkflow(); err != nil {
+		t.Fatalf("LeaderProductsWorkflow: %v", err)
+	}
+	if _, err := cfg.MerchantsWorkflow(); err != nil {
+		t.Fatalf("MerchantsWorkflow: %v", err)
+	}
 
 	path := filepath.Join(t.TempDir(), "wechat.json")
 	if err := os.WriteFile(path, data, 0o600); err != nil {
@@ -89,6 +98,9 @@ func TestLoadRejectsInvalidConfig(t *testing.T) {
 		{"empty button selector", `{"publish":{"button_selector":""}}`},
 		{"empty crawl attribute", `{"crawl":{"platform_id_attribute":""}}`},
 		{"crawl item limit", `{"crawl":{"default_max_items":20,"max_allowed_items":10}}`},
+		{"store channel", `{"store":{"channel":""}}`},
+		{"store leader tab", `{"store":{"leaders":{"period_tab_label":""}}}`},
+		{"store product limit", `{"store":{"leader_products":{"default_max_items":500,"max_allowed_items":100}}}`},
 		{"trailing value", `{} {}`},
 	}
 	for _, tc := range cases {

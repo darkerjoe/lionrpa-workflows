@@ -1,5 +1,19 @@
 # 变更记录
 
+## 0.15.0 - 2026-12-30
+
+- 新增 `wechat/store` 包和三个只读数据 workflow：
+  - `wechat.leaders.crawl`：读取团长数据中心“近30天”指标；
+  - `wechat.leader_products.crawl`：只读取定向商品页“商家供货”tab；
+  - `wechat.merchants.crawl`：读取商家首页/店铺信息/商品列表的店铺基础数据；
+- 三个 workflow 使用独立 `account_id` 和持久 browser Profile，输出统一 `source=rpa` 数据信封；
+- `store` 配置段包含通道、Shadow Host、URL、tab、登录 Cookie 名、超时和数量上限；
+- `wechat-task-worker` 注册并支持三个新 workflow；
+- 使用独立测试账号完成真实页面验证；
+- 达人数据继续复用现有 `wechat.videos.crawl`，不重复实现；
+- 当前缺失字段：团长 `uid`/`authStatus`；商家 `uid`/`duration`/`singleSalesVolume`/`singleEvaluation`/`shopLevel`/`logo`；团长商品部分字段因页面未展示而不输出；
+- store 登录/账号巡检自动化、store 会话 cookie 持久化产品化、团长商品分页仍待补齐。
+
 ## 0.14.0 - 2026-12-30
 
 - 账号 API 支持多 consumer 服务令牌（`api.consumers[].token_env`），兼容单 consumer `RPA_API_TOKEN`；

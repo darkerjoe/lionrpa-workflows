@@ -63,5 +63,33 @@
     "ui_timeout": "30s",
     "login_wait": "2m",
     "poll_interval": "500ms"
+  },
+  "store": {
+    "channel": "web",
+    "shadow_host": "micro-app",
+    "ui_timeout": "30s",
+    "login_wait": "2m",
+    "poll_interval": "500ms",
+    "leaders": {
+      "login_url": "https://store.weixin.qq.com/ec-agency/",
+      "data_url": "https://store.weixin.qq.com/ec-agency/data/home",
+      "period_tab_label": "近30天",
+      "login_cookie": "mcn_magic"
+    },
+    "leader_products": {
+      "login_url": "https://store.weixin.qq.com/ec-agency/",
+      "data_url": "https://store.weixin.qq.com/ec-agency/goods/pool/target-goods",
+      "supply_tab_label": "商家供货",
+      "login_cookie": "mcn_magic",
+      "default_max_items": 100,
+      "max_allowed_items": 500
+    },
+    "merchants": {
+      "login_url": "https://store.weixin.qq.com/shop?fromScene=6",
+      "home_url": "https://store.weixin.qq.com/shop/home",
+      "profile_url": "https://store.weixin.qq.com/shop/setting/profile",
+      "goods_url": "https://store.weixin.qq.com/shop/goods/list",
+      "login_cookie": "biz_magic"
+    }
   }
 }

@@ -18,6 +18,7 @@ import (
 	"io"
 	"os"
 
+	"github.com/darkerjoe/lionrpa-workflows/wechat/store"
 	"github.com/darkerjoe/lionrpa-workflows/wechat/videos/crawl"
 	"github.com/darkerjoe/lionrpa-workflows/wechat/videos/login"
 	"github.com/darkerjoe/lionrpa-workflows/wechat/videos/publish"
@@ -30,6 +31,7 @@ type File struct {
 	Publish PublishConfig `json:"publish"`
 	Crawl   CrawlConfig   `json:"crawl"`
 	Login   LoginConfig   `json:"login"`
+	Store   StoreConfig   `json:"store"`
 }
 
 // PublishConfig configures wechat.videos.publish.
@@ -103,11 +105,54 @@ type LoginConfig struct {
 	PollInterval         coreconfig.Duration `json:"poll_interval"`
 }
 
+// StoreConfig configures the WeChat Store data workflows.
+type StoreConfig struct {
+	ChannelName    string                    `json:"channel"`
+	ShadowHost     string                    `json:"shadow_host"`
+	UITimeout      coreconfig.Duration       `json:"ui_timeout"`
+	LoginWait      coreconfig.Duration       `json:"login_wait"`
+	PollInterval   coreconfig.Duration       `json:"poll_interval"`
+	Leaders        StoreLeadersConfig        `json:"leaders"`
+	LeaderProducts StoreLeaderProductsConfig `json:"leader_products"`
+	Merchants      StoreMerchantsConfig      `json:"merchants"`
+}
+
+// StoreLeadersConfig configures wechat.leaders.crawl.
+type StoreLeadersConfig struct {
+	LoginURL       string `json:"login_url"`
+	DataURL        string `json:"data_url"`
+	PeriodTabLabel string `json:"period_tab_label"`
+	LoginCookie    string `json:"login_cookie"`
+}
+
+// StoreLeaderProductsConfig configures wechat.leader_products.crawl.
+type StoreLeaderProductsConfig struct {
+	LoginURL        string `json:"login_url"`
+	DataURL         string `json:"data_url"`
+	SupplyTabLabel  string `json:"supply_tab_label"`
+	LoginCookie     string `json:"login_cookie"`
+	DefaultMaxItems int    `json:"default_max_items"`
+	MaxAllowedItems int    `json:"max_allowed_items"`
+}
+
+// StoreMerchantsConfig configures wechat.merchants.crawl.
+type StoreMerchantsConfig struct {
+	LoginURL    string `json:"login_url"`
+	HomeURL     string `json:"home_url"`
+	ProfileURL  string `json:"profile_url"`
+	GoodsURL    string `json:"goods_url"`
+	LoginCookie string `json:"login_cookie"`
+}
+
 // Default returns the effective default configuration.
 func Default() File {
 	publishDefaults := publish.DefaultOptions()
 	crawlDefaults := crawl.DefaultOptions()
 	loginDefaults := login.DefaultOptions()
+	commonStoreDefaults := store.DefaultCommonOptions()
+	leadersDefaults := store.DefaultLeadersOptions()
+	leaderProductsDefaults := store.DefaultLeaderProductsOptions()
+	merchantDefaults := store.DefaultMerchantsOptions()
 	return File{
 		Publish: PublishConfig{
 			ChannelName:          publishDefaults.ChannelName,
@@ -173,6 +218,34 @@ func Default() File {
 			UITimeout:            coreconfig.Duration(loginDefaults.UITimeout),
 			LoginWait:            coreconfig.Duration(loginDefaults.LoginWait),
 			PollInterval:         coreconfig.Duration(loginDefaults.PollInterval),
+		},
+		Store: StoreConfig{
+			ChannelName:  commonStoreDefaults.ChannelName,
+			ShadowHost:   commonStoreDefaults.ShadowHost,
+			UITimeout:    coreconfig.Duration(commonStoreDefaults.UITimeout),
+			LoginWait:    coreconfig.Duration(commonStoreDefaults.LoginWait),
+			PollInterval: coreconfig.Duration(commonStoreDefaults.PollInterval),
+			Leaders: StoreLeadersConfig{
+				LoginURL:       leadersDefaults.LoginURL,
+				DataURL:        leadersDefaults.DataURL,
+				PeriodTabLabel: leadersDefaults.PeriodTabLabel,
+				LoginCookie:    leadersDefaults.LoginCookie,
+			},
+			LeaderProducts: StoreLeaderProductsConfig{
+				LoginURL:        leaderProductsDefaults.LoginURL,
+				DataURL:         leaderProductsDefaults.DataURL,
+				SupplyTabLabel:  leaderProductsDefaults.SupplyTabLabel,
+				LoginCookie:     leaderProductsDefaults.LoginCookie,
+				DefaultMaxItems: leaderProductsDefaults.DefaultMaxItems,
+				MaxAllowedItems: leaderProductsDefaults.MaxAllowedItems,
+			},
+			Merchants: StoreMerchantsConfig{
+				LoginURL:    merchantDefaults.LoginURL,
+				HomeURL:     merchantDefaults.HomeURL,
+				ProfileURL:  merchantDefaults.ProfileURL,
+				GoodsURL:    merchantDefaults.GoodsURL,
+				LoginCookie: merchantDefaults.LoginCookie,
+			},
 		},
 	}
 }
@@ -255,6 +328,15 @@ func (c File) Validate() error {
 	if _, err := login.NewWithOptions(c.LoginOptions()); err != nil {
 		return err
 	}
+	if _, err := store.NewLeadersWithOptions(c.Store.LeadersOptions()); err != nil {
+		return err
+	}
+	if _, err := store.NewLeaderProductsWithOptions(c.Store.LeaderProductsOptions()); err != nil {
+		return err
+	}
+	if _, err := store.NewMerchantsWithOptions(c.Store.MerchantsOptions()); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -318,6 +400,53 @@ func (c File) CrawlOptions() crawl.Options {
 	}
 }
 
+// CommonOptions converts the shared store section to workflow options.
+func (c StoreConfig) CommonOptions() store.CommonOptions {
+	return store.CommonOptions{
+		ChannelName:  c.ChannelName,
+		ShadowHost:   c.ShadowHost,
+		UITimeout:    c.UITimeout.Std(),
+		LoginWait:    c.LoginWait.Std(),
+		PollInterval: c.PollInterval.Std(),
+	}
+}
+
+// LeadersOptions converts the store leaders section to workflow options.
+func (c StoreConfig) LeadersOptions() store.LeadersOptions {
+	return store.LeadersOptions{
+		Common:         c.CommonOptions(),
+		LoginURL:       c.Leaders.LoginURL,
+		DataURL:        c.Leaders.DataURL,
+		PeriodTabLabel: c.Leaders.PeriodTabLabel,
+		LoginCookie:    c.Leaders.LoginCookie,
+	}
+}
+
+// LeaderProductsOptions converts the store leader-products section to workflow options.
+func (c StoreConfig) LeaderProductsOptions() store.LeaderProductsOptions {
+	return store.LeaderProductsOptions{
+		Common:          c.CommonOptions(),
+		LoginURL:        c.LeaderProducts.LoginURL,
+		DataURL:         c.LeaderProducts.DataURL,
+		SupplyTabLabel:  c.LeaderProducts.SupplyTabLabel,
+		LoginCookie:     c.LeaderProducts.LoginCookie,
+		DefaultMaxItems: c.LeaderProducts.DefaultMaxItems,
+		MaxAllowedItems: c.LeaderProducts.MaxAllowedItems,
+	}
+}
+
+// MerchantsOptions converts the store merchants section to workflow options.
+func (c StoreConfig) MerchantsOptions() store.MerchantsOptions {
+	return store.MerchantsOptions{
+		Common:      c.CommonOptions(),
+		LoginURL:    c.Merchants.LoginURL,
+		HomeURL:     c.Merchants.HomeURL,
+		ProfileURL:  c.Merchants.ProfileURL,
+		GoodsURL:    c.Merchants.GoodsURL,
+		LoginCookie: c.Merchants.LoginCookie,
+	}
+}
+
 // LoginOptions converts the file section to workflow options.
 func (c File) LoginOptions() login.Options {
 	return login.Options{
@@ -348,4 +477,19 @@ func (c File) CrawlWorkflow() (*crawl.CrawlWorkflow, error) {
 // LoginWorkflow builds the login workflow from the file.
 func (c File) LoginWorkflow() (*login.LoginWorkflow, error) {
 	return login.NewWithOptions(c.LoginOptions())
+}
+
+// LeadersWorkflow builds the leader data-center workflow from the file.
+func (c File) LeadersWorkflow() (*store.LeadersWorkflow, error) {
+	return store.NewLeadersWithOptions(c.Store.LeadersOptions())
+}
+
+// LeaderProductsWorkflow builds the target-goods workflow from the file.
+func (c File) LeaderProductsWorkflow() (*store.LeaderProductsWorkflow, error) {
+	return store.NewLeaderProductsWithOptions(c.Store.LeaderProductsOptions())
+}
+
+// MerchantsWorkflow builds the merchant workflow from the file.
+func (c File) MerchantsWorkflow() (*store.MerchantsWorkflow, error) {
+	return store.NewMerchantsWithOptions(c.Store.MerchantsOptions())
 }

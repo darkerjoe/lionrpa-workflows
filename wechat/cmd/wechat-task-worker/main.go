@@ -124,9 +124,21 @@ func run(rpaConfigPath, wechatConfigPath string, once bool, logger *slog.Logger)
 	if err != nil {
 		return err
 	}
+	leadersWorkflow, err := wfCfg.LeadersWorkflow()
+	if err != nil {
+		return err
+	}
+	leaderProductsWorkflow, err := wfCfg.LeaderProductsWorkflow()
+	if err != nil {
+		return err
+	}
+	merchantsWorkflow, err := wfCfg.MerchantsWorkflow()
+	if err != nil {
+		return err
+	}
 	eng, err := engine.New(engine.Options{
 		Channels:  []channel.Channel{webChannel},
-		Workflows: []rpaflow.Workflow{publishWorkflow, crawlWorkflow, loginWorkflow},
+		Workflows: []rpaflow.Workflow{publishWorkflow, crawlWorkflow, loginWorkflow, leadersWorkflow, leaderProductsWorkflow, merchantsWorkflow},
 	})
 	if err != nil {
 		return err
