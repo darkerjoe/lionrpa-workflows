@@ -9,7 +9,7 @@
 - `wechat.videos.publish` 升级为 `0.6.0`：
   - 发布后回填增加公开短链 `video_url`；
   - 新增 `short_link_path` 配置；
-  - 短链接口通过 crawl 真实账号验证，publish 结果字段的再次真实发表待复核。
+  - 短链接口通过 crawl 真实账号验证；第三次真实发表 `LionRPA短链回填验证` 已验证 publish 输出包含 `video_url`，且 objectId 与 crawl 一致。
 
 ## 0.29.0 - 2026-12-31
 
