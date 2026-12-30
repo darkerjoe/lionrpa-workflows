@@ -49,22 +49,38 @@ func run(rpaConfigPath, wechatConfigPath string, logger *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	if rpaCfg.API.Listen == "" || rpaCfg.API.ConsumerID == "" {
-		return errors.New("rpa config api.listen and api.consumer_id are required")
+	if rpaCfg.API.Listen == "" {
+		return errors.New("rpa config api.listen is required")
 	}
-	token := strings.TrimSpace(os.Getenv("RPA_API_TOKEN"))
-	if token == "" {
-		return errors.New("RPA_API_TOKEN environment variable is required")
+	var token string
+	var consumers []accountapi.ConsumerCredential
+	if len(rpaCfg.API.Consumers) > 0 {
+		for _, configured := range rpaCfg.API.Consumers {
+			value := strings.TrimSpace(os.Getenv(configured.TokenEnv))
+			if value == "" {
+				return fmt.Errorf("environment variable %s for api consumer %s is required", configured.TokenEnv, configured.ID)
+			}
+			consumers = append(consumers, accountapi.ConsumerCredential{ID: configured.ID, Token: value})
+		}
+	} else {
+		if rpaCfg.API.ConsumerID == "" {
+			return errors.New("rpa config api.consumer_id is required when api.consumers is not configured")
+		}
+		token = strings.TrimSpace(os.Getenv("RPA_API_TOKEN"))
+		if token == "" {
+			return errors.New("RPA_API_TOKEN environment variable is required")
+		}
 	}
 	wfCfg, err := config.LoadFile(wechatConfigPath)
 	if err != nil {
 		return err
 	}
 	apiServer, err := accountapi.New(accountapi.Options{
-		Runtime: rpaCfg,
-		WeChat:  wfCfg,
-		Token:   token,
-		Logger:  logger,
+		Runtime:   rpaCfg,
+		WeChat:    wfCfg,
+		Token:     token,
+		Consumers: consumers,
+		Logger:    logger,
 	})
 	if err != nil {
 		return err

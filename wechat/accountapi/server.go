@@ -15,7 +15,7 @@ package accountapi
 import (
 	"context"
 	"crypto/rand"
-	"crypto/subtle"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
@@ -51,35 +51,45 @@ const (
 	maxBodyBytes = 1 << 20
 )
 
-// Options configures the account API server.
+// ConsumerCredential binds one service token to a consumer ID.
+type ConsumerCredential struct {
+	ID    string
+	Token string
+}
+
+// Options configures the account API server. Consumers enables multi-consumer
+// auth; Token + Runtime.API.ConsumerID is the legacy single-consumer path.
 type Options struct {
-	Runtime coreconfig.File
-	WeChat  config.File
-	Token   string
-	Logger  *slog.Logger
+	Runtime   coreconfig.File
+	WeChat    config.File
+	Token     string
+	Consumers []ConsumerCredential
+	Logger    *slog.Logger
 }
 
 // Server serves the account HTTP API.
 type Server struct {
-	runtime    coreconfig.File
-	wechat     config.File
-	store      *account.FileStore
-	tasks      *task.FileStore
-	locker     account.Locker
-	consumerID string
-	token      string
-	logger     *slog.Logger
-	ctx        context.Context
-	cancel     context.CancelFunc
-	wg         sync.WaitGroup
-	mu         sync.Mutex
-	closed     bool
-	sessions   map[string]*loginSession
+	runtime     coreconfig.File
+	wechat      config.File
+	store       *account.FileStore
+	tasks       *task.FileStore
+	locker      account.Locker
+	credentials map[[32]byte]string
+	limiter     *rateLimiter
+	audit       *auditLog
+	logger      *slog.Logger
+	ctx         context.Context
+	cancel      context.CancelFunc
+	wg          sync.WaitGroup
+	mu          sync.Mutex
+	closed      bool
+	sessions    map[string]*loginSession
 }
 
 type loginSession struct {
 	ID            string
 	AccountID     string
+	ConsumerID    string
 	State         string
 	QRImageBase64 string
 	LoginURL      string
@@ -105,6 +115,7 @@ type taskView struct {
 	ConsumerID  string          `json:"consumer_id,omitempty"`
 	Workflow    string          `json:"workflow"`
 	Input       json.RawMessage `json:"input,omitempty"`
+	Priority    int             `json:"priority,omitempty"`
 	Status      task.Status     `json:"status"`
 	Attempts    int             `json:"attempts"`
 	MaxAttempts int             `json:"max_attempts"`
@@ -115,6 +126,7 @@ type taskView struct {
 	UpdatedAt   time.Time       `json:"updated_at"`
 	StartedAt   *time.Time      `json:"started_at,omitempty"`
 	FinishedAt  *time.Time      `json:"finished_at,omitempty"`
+	Events      []task.Event    `json:"events,omitempty"`
 }
 
 type accountView struct {
@@ -140,12 +152,30 @@ type accountView struct {
 
 // New creates an account API server backed by the configured file store.
 func New(opts Options) (*Server, error) {
-	if opts.Runtime.API.ConsumerID == "" {
-		return nil, errors.New("accountapi: api.consumer_id is required")
+	credentials := opts.Consumers
+	if len(credentials) == 0 {
+		if opts.Runtime.API.ConsumerID == "" {
+			return nil, errors.New("accountapi: api.consumer_id is required")
+		}
+		token := strings.TrimSpace(opts.Token)
+		if token == "" {
+			return nil, errors.New("accountapi: API token is required")
+		}
+		credentials = []ConsumerCredential{{ID: opts.Runtime.API.ConsumerID, Token: token}}
 	}
-	opts.Token = strings.TrimSpace(opts.Token)
-	if opts.Token == "" {
-		return nil, errors.New("accountapi: API token is required")
+	credentialHashes := make(map[[32]byte]string, len(credentials))
+	seenConsumers := make(map[string]bool, len(credentials))
+	for _, credential := range credentials {
+		id := strings.TrimSpace(credential.ID)
+		token := strings.TrimSpace(credential.Token)
+		if id == "" || token == "" {
+			return nil, errors.New("accountapi: each consumer requires id and token")
+		}
+		if seenConsumers[id] {
+			return nil, errors.New("accountapi: duplicate consumer id")
+		}
+		seenConsumers[id] = true
+		credentialHashes[sha256.Sum256([]byte(token))] = id
 	}
 	if opts.Logger == nil {
 		opts.Logger = slog.New(slog.NewTextHandler(io.Discard, nil))
@@ -173,19 +203,28 @@ func New(opts Options) (*Server, error) {
 		_ = store.Close()
 		return nil, fmt.Errorf("accountapi: create account locker: %w", err)
 	}
+	audit, err := openAuditLog(opts.Runtime.API.AuditPath)
+	if err != nil {
+		if taskStore != nil {
+			_ = taskStore.Close()
+		}
+		_ = store.Close()
+		return nil, fmt.Errorf("accountapi: open audit log: %w", err)
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	return &Server{
-		runtime:    opts.Runtime,
-		wechat:     opts.WeChat,
-		store:      store,
-		tasks:      taskStore,
-		locker:     locker,
-		consumerID: opts.Runtime.API.ConsumerID,
-		token:      opts.Token,
-		logger:     opts.Logger,
-		ctx:        ctx,
-		cancel:     cancel,
-		sessions:   make(map[string]*loginSession),
+		runtime:     opts.Runtime,
+		wechat:      opts.WeChat,
+		store:       store,
+		tasks:       taskStore,
+		locker:      locker,
+		credentials: credentialHashes,
+		limiter:     newRateLimiter(opts.Runtime.API.RateLimitPerMinute),
+		audit:       audit,
+		logger:      opts.Logger,
+		ctx:         ctx,
+		cancel:      cancel,
+		sessions:    make(map[string]*loginSession),
 	}, nil
 }
 
@@ -200,6 +239,9 @@ func (s *Server) Close() error {
 	s.cancel()
 	s.wg.Wait()
 	var errs []error
+	if s.audit != nil {
+		errs = append(errs, s.audit.Close())
+	}
 	if s.tasks != nil {
 		errs = append(errs, s.tasks.Close())
 	}
@@ -221,7 +263,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /tasks", s.handleListTasks)
 	mux.HandleFunc("GET /tasks/{id}", s.handleGetTask)
 	mux.HandleFunc("POST /tasks/{id}/cancel", s.handleCancelTask)
-	return s.authenticate(mux)
+	mux.HandleFunc("POST /tasks/{id}/resume", s.handleResumeTask)
+	mux.HandleFunc("GET /tasks/{id}/events", s.handleTaskEvents)
+	return s.authenticate(s.withAudit(s.rateLimit(mux)))
 }
 
 func (s *Server) authenticate(next http.Handler) http.Handler {
@@ -229,17 +273,16 @@ func (s *Server) authenticate(next http.Handler) http.Handler {
 		header := strings.TrimSpace(r.Header.Get("Authorization"))
 		const prefix = "Bearer "
 		if !strings.HasPrefix(header, prefix) {
-			w.Header().Set("WWW-Authenticate", `Bearer realm="rpa-account-api"`)
 			writeError(w, http.StatusUnauthorized, "unauthorized")
 			return
 		}
-		provided := strings.TrimPrefix(header, prefix)
-		if len(provided) != len(s.token) || subtle.ConstantTimeCompare([]byte(provided), []byte(s.token)) != 1 {
-			w.Header().Set("WWW-Authenticate", `Bearer realm="rpa-account-api"`)
+		provided := strings.TrimSpace(strings.TrimPrefix(header, prefix))
+		consumer, ok := s.credentials[sha256.Sum256([]byte(provided))]
+		if !ok {
 			writeError(w, http.StatusUnauthorized, "unauthorized")
 			return
 		}
-		next.ServeHTTP(w, r)
+		next.ServeHTTP(w, r.WithContext(withConsumer(r.Context(), consumer)))
 	})
 }
 
@@ -260,7 +303,7 @@ func (s *Server) handleCreate(w http.ResponseWriter, r *http.Request) {
 		body.Product = "videos"
 	}
 	created, err := s.store.Create(r.Context(), account.CreateInput{
-		ConsumerID: s.consumerID,
+		ConsumerID: consumerID(r),
 		Platform:   body.Platform,
 		Product:    body.Product,
 		Label:      body.Label,
@@ -280,7 +323,7 @@ func (s *Server) handleList(w http.ResponseWriter, r *http.Request) {
 	}
 	out := make([]accountView, 0, len(items))
 	for _, item := range items {
-		if item.ConsumerID == s.consumerID {
+		if item.ConsumerID == consumerID(r) {
 			out = append(out, toAccountView(item))
 		}
 	}
@@ -306,7 +349,7 @@ func (s *Server) lookupAccount(w http.ResponseWriter, r *http.Request) (account.
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return account.Account{}, false
 	}
-	if item.ConsumerID != s.consumerID {
+	if item.ConsumerID != consumerID(r) {
 		writeError(w, http.StatusNotFound, "account not found")
 		return account.Account{}, false
 	}
@@ -321,6 +364,7 @@ func (s *Server) handleCreateTask(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Workflow    string          `json:"workflow"`
 		Input       json.RawMessage `json:"input"`
+		Priority    int             `json:"priority"`
 		MaxAttempts int             `json:"max_attempts"`
 		RunAfter    time.Time       `json:"run_after"`
 	}
@@ -359,7 +403,7 @@ func (s *Server) handleCreateTask(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	if accountItem.ConsumerID != s.consumerID {
+	if accountItem.ConsumerID != consumerID(r) {
 		writeError(w, http.StatusNotFound, "account not found")
 		return
 	}
@@ -368,9 +412,10 @@ func (s *Server) handleCreateTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	item, err := s.tasks.Enqueue(r.Context(), task.NewTask{
-		ConsumerID:  s.consumerID,
+		ConsumerID:  consumerID(r),
 		Workflow:    body.Workflow,
 		Input:       body.Input,
+		Priority:    body.Priority,
 		MaxAttempts: body.MaxAttempts,
 		RunAfter:    body.RunAfter,
 	})
@@ -393,7 +438,7 @@ func (s *Server) handleListTasks(w http.ResponseWriter, r *http.Request) {
 	}
 	out := make([]taskView, 0, len(items))
 	for _, item := range items {
-		if item.ConsumerID == s.consumerID {
+		if item.ConsumerID == consumerID(r) {
 			out = append(out, toTaskView(item))
 		}
 	}
@@ -415,7 +460,7 @@ func (s *Server) handleGetTask(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	if item.ConsumerID != s.consumerID {
+	if item.ConsumerID != consumerID(r) {
 		writeError(w, http.StatusNotFound, "task not found")
 		return
 	}
@@ -440,7 +485,7 @@ func (s *Server) handleCancelTask(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	if item.ConsumerID != s.consumerID {
+	if item.ConsumerID != consumerID(r) {
 		writeError(w, http.StatusNotFound, "task not found")
 		return
 	}
@@ -458,6 +503,61 @@ func (s *Server) handleCancelTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, toTaskView(cancelled))
+}
+
+func (s *Server) handleResumeTask(w http.ResponseWriter, r *http.Request) {
+	if s.tasks == nil {
+		writeError(w, http.StatusServiceUnavailable, "task queue is not configured")
+		return
+	}
+	item, err := s.tasks.Get(r.Context(), r.PathValue("id"))
+	if errors.Is(err, task.ErrNotFound) || errors.Is(err, task.ErrInvalid) {
+		writeError(w, http.StatusNotFound, "task not found")
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if item.ConsumerID != consumerID(r) {
+		writeError(w, http.StatusNotFound, "task not found")
+		return
+	}
+	resumed, err := s.tasks.Resume(r.Context(), item.ID)
+	if errors.Is(err, task.ErrNotFound) || errors.Is(err, task.ErrInvalid) {
+		writeError(w, http.StatusNotFound, "task not found")
+		return
+	}
+	if errors.Is(err, task.ErrNotResumable) {
+		writeError(w, http.StatusConflict, "task is not waiting for human input")
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, toTaskView(resumed))
+}
+
+func (s *Server) handleTaskEvents(w http.ResponseWriter, r *http.Request) {
+	if s.tasks == nil {
+		writeError(w, http.StatusServiceUnavailable, "task queue is not configured")
+		return
+	}
+	item, err := s.tasks.Get(r.Context(), r.PathValue("id"))
+	if errors.Is(err, task.ErrNotFound) || errors.Is(err, task.ErrInvalid) {
+		writeError(w, http.StatusNotFound, "task not found")
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if item.ConsumerID != consumerID(r) {
+		writeError(w, http.StatusNotFound, "task not found")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"events": item.Events})
 }
 
 func (s *Server) handleStartLogin(w http.ResponseWriter, r *http.Request) {
@@ -490,11 +590,12 @@ func (s *Server) handleStartLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	now := time.Now().UTC()
 	session := &loginSession{
-		ID:        sessionID,
-		AccountID: item.ID,
-		State:     sessionStarting,
-		CreatedAt: now,
-		UpdatedAt: now,
+		ID:         sessionID,
+		AccountID:  item.ID,
+		ConsumerID: consumerID(r),
+		State:      sessionStarting,
+		CreatedAt:  now,
+		UpdatedAt:  now,
 	}
 	s.sessions[sessionID] = session
 	s.wg.Add(1)
@@ -518,7 +619,7 @@ func (s *Server) handleLoginSession(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	session, ok := s.sessions[r.PathValue("session")]
 	var view sessionView
-	if ok && session.AccountID == r.PathValue("id") {
+	if ok && session.AccountID == r.PathValue("id") && session.ConsumerID == consumerID(r) {
 		view = sessionView{
 			SessionID:     session.ID,
 			AccountID:     session.AccountID,
@@ -671,6 +772,7 @@ func toTaskView(item task.Task) taskView {
 		ConsumerID:  item.ConsumerID,
 		Workflow:    item.Workflow,
 		Input:       item.Input,
+		Priority:    item.Priority,
 		Status:      item.Status,
 		Attempts:    item.Attempts,
 		MaxAttempts: item.MaxAttempts,
@@ -681,6 +783,7 @@ func toTaskView(item task.Task) taskView {
 		UpdatedAt:   item.UpdatedAt,
 		StartedAt:   item.StartedAt,
 		FinishedAt:  item.FinishedAt,
+		Events:      item.Events,
 	}
 }
 

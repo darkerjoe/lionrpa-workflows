@@ -1,5 +1,13 @@
 # 变更记录
 
+## 0.14.0 - 2026-12-30
+
+- 账号 API 支持多 consumer 服务令牌（`api.consumers[].token_env`），兼容单 consumer `RPA_API_TOKEN`；
+- API 增加按 consumer 限流、审计 JSONL；审计不记录 Token/Body/二维码；
+- 任务 API 增加 `priority`、`needs_human` 恢复、事件查询；
+- 使用 core `v0.11.0` 的任务优先级/恢复/事件与账号元数据跨进程锁；
+- 仍未实现用户级权限、内置 TLS、crawl 真实平台分页验证。
+
 ## 0.13.0 - 2026-12-30
 
 - 账号 API 登录、账号巡检 Worker、账号管理 CLI、任务 Worker 均接入 `account.FileLocker`；

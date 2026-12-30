@@ -20,12 +20,14 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/darkerjoe/lionrpa-workflows/wechat/accountapi"
 	"github.com/darkerjoe/lionrpa-workflows/wechat/config"
 	coreconfig "github.com/darkerjoe/lionrpa/config"
+	coretask "github.com/darkerjoe/lionrpa/task"
 )
 
 func TestAccountAPICreateListGetAndAuth(t *testing.T) {
@@ -82,7 +84,7 @@ func TestAccountAPICreateListGetAndAuth(t *testing.T) {
 }
 
 func TestAccountAPITaskEnqueueListGet(t *testing.T) {
-	_, handler := newTestServer(t, nil)
+	_, handler, root := newTestServerWith(t, nil, nil, nil)
 	handlerServer := httptest.NewServer(handler)
 	defer handlerServer.Close()
 	client := handlerServer.Client()
@@ -92,13 +94,13 @@ func TestAccountAPITaskEnqueueListGet(t *testing.T) {
 	if accountID == "" {
 		t.Fatalf("created = %#v", created)
 	}
-	body := fmt.Sprintf(`{"workflow":"wechat.videos.publish","input":{"account_id":%q,"title":"demo"},"max_attempts":2}`, accountID)
+	body := fmt.Sprintf(`{"workflow":"wechat.videos.publish","input":{"account_id":%q,"title":"demo"},"priority":7,"max_attempts":2}`, accountID)
 	taskResponse := doJSON(t, client, http.MethodPost, handlerServer.URL+"/tasks", body)
 	taskID, _ := taskResponse["id"].(string)
 	if taskID == "" || taskResponse["status"] != "pending" || taskResponse["consumer_id"] != "test-consumer" {
 		t.Fatalf("task = %#v", taskResponse)
 	}
-	if taskResponse["workflow"] != "wechat.videos.publish" || taskResponse["max_attempts"] != float64(2) {
+	if taskResponse["workflow"] != "wechat.videos.publish" || taskResponse["max_attempts"] != float64(2) || taskResponse["priority"] != float64(7) {
 		t.Fatalf("task metadata = %#v", taskResponse)
 	}
 
@@ -110,6 +112,28 @@ func TestAccountAPITaskEnqueueListGet(t *testing.T) {
 	got := doJSON(t, client, http.MethodGet, handlerServer.URL+"/tasks/"+taskID, "")
 	if got["id"] != taskID || got["status"] != "pending" {
 		t.Fatalf("task get = %#v", got)
+	}
+	events := doJSON(t, client, http.MethodGet, handlerServer.URL+"/tasks/"+taskID+"/events", "")
+	if eventList, _ := events["events"].([]any); len(eventList) != 1 {
+		t.Fatalf("events = %#v", events)
+	}
+
+	taskStore, err := coretask.NewFileStore(filepath.Join(root, "tasks"))
+	if err != nil {
+		t.Fatalf("task store: %v", err)
+	}
+	item, err := taskStore.Get(context.Background(), taskID)
+	if err != nil {
+		t.Fatalf("task Get: %v", err)
+	}
+	item.Status = coretask.StatusNeedsHuman
+	if _, err := taskStore.Update(context.Background(), item); err != nil {
+		t.Fatalf("task needs_human: %v", err)
+	}
+	_ = taskStore.Close()
+	resumed := doJSON(t, client, http.MethodPost, handlerServer.URL+"/tasks/"+taskID+"/resume", "")
+	if resumed["status"] != "pending" || resumed["attempts"] != float64(0) {
+		t.Fatalf("resumed = %#v", resumed)
 	}
 
 	missingAccount := doJSONStatus(t, client, http.MethodPost, handlerServer.URL+"/tasks",
@@ -206,7 +230,68 @@ customElements.define('wujie-app', class extends HTMLElement {
 	}
 }
 
+func TestAccountAPIMultiConsumerAuditAndRateLimit(t *testing.T) {
+	_, handler, root := newTestServerWith(t, nil,
+		func(root string, cfg *coreconfig.File) {
+			cfg.API.ConsumerID = ""
+			cfg.API.AuditPath = filepath.Join(root, "audit.jsonl")
+			cfg.API.RateLimitPerMinute = 2
+		},
+		func(opts *accountapi.Options) {
+			opts.Token = ""
+			opts.Consumers = []accountapi.ConsumerCredential{
+				{ID: "consumer-a", Token: "token-a"},
+				{ID: "consumer-b", Token: "token-b"},
+			}
+		})
+	api := httptest.NewServer(handler)
+	defer api.Close()
+	client := api.Client()
+
+	created := doJSONToken(t, client, http.MethodPost, api.URL+"/accounts", `{"label":"a"}`, "token-a")
+	accountID, _ := created["id"].(string)
+	if created["consumer_id"] != "consumer-a" || accountID == "" {
+		t.Fatalf("created = %#v", created)
+	}
+	doJSONToken(t, client, http.MethodGet, api.URL+"/accounts", "", "token-a")
+	if status := doJSONStatusToken(t, client, http.MethodGet, api.URL+"/accounts", "", "token-a"); status != http.StatusTooManyRequests {
+		t.Fatalf("rate limit status = %d", status)
+	}
+	listedB := doJSONToken(t, client, http.MethodGet, api.URL+"/accounts", "", "token-b")
+	if accounts, _ := listedB["accounts"].([]any); len(accounts) != 0 {
+		t.Fatalf("consumer-b accounts = %#v", listedB)
+	}
+	if status := doJSONStatusToken(t, client, http.MethodGet, api.URL+"/accounts/"+accountID, "", "token-b"); status != http.StatusNotFound {
+		t.Fatalf("cross-consumer get status = %d", status)
+	}
+	api.Close()
+
+	raw, err := os.ReadFile(filepath.Join(root, "audit.jsonl"))
+	if err != nil {
+		t.Fatalf("read audit: %v", err)
+	}
+	audit := string(raw)
+	for _, want := range []string{`"consumer":"consumer-a"`, `"consumer":"consumer-b"`, `"status":429`} {
+		if !strings.Contains(audit, want) {
+			t.Fatalf("audit missing %s: %s", want, audit)
+		}
+	}
+	if strings.Contains(audit, "token-a") || strings.Contains(audit, "token-b") {
+		t.Fatalf("audit leaked token: %s", audit)
+	}
+}
+
 func newTestServer(t *testing.T, wfCfg *config.File) (*accountapi.Server, http.Handler) {
+	server, handler, _ := newTestServerWith(t, wfCfg, nil, nil)
+	return server, handler
+}
+
+func newTestServerWith(
+	t *testing.T,
+	wfCfg *config.File,
+	configureRuntime func(root string, cfg *coreconfig.File),
+	configureOptions func(*accountapi.Options),
+) (*accountapi.Server, http.Handler, string) {
 	t.Helper()
 	root := t.TempDir()
 	// The API tests need a browser only for the login-session test; the CRUD
@@ -224,29 +309,38 @@ func newTestServer(t *testing.T, wfCfg *config.File) (*accountapi.Server, http.H
 		API:   coreconfig.APIConfig{Listen: "127.0.0.1:0", ConsumerID: "test-consumer"},
 		Tasks: coreconfig.TasksConfig{StoreRoot: filepath.Join(root, "tasks")},
 	}
+	if configureRuntime != nil {
+		configureRuntime(root, &rpaCfg)
+	}
 	if wfCfg == nil {
 		defaultConfig := config.Default()
 		wfCfg = &defaultConfig
 	}
-	server, err := accountapi.New(accountapi.Options{
+	options := accountapi.Options{
 		Runtime: rpaCfg,
 		WeChat:  *wfCfg,
 		Token:   "test-token",
 		Logger:  slog.New(slog.NewTextHandler(io.Discard, nil)),
-	})
+	}
+	if configureOptions != nil {
+		configureOptions(&options)
+	}
+	server, err := accountapi.New(options)
 	if err != nil {
 		t.Fatalf("accountapi.New: %v", err)
 	}
 	t.Cleanup(func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		_ = ctx
 		_ = server.Close()
 	})
-	return server, server.Handler()
+	return server, server.Handler(), root
 }
 
 func doJSON(t *testing.T, client *http.Client, method, target, body string) map[string]any {
+	t.Helper()
+	return doJSONToken(t, client, method, target, body, "test-token")
+}
+
+func doJSONToken(t *testing.T, client *http.Client, method, target, body, token string) map[string]any {
 	t.Helper()
 	var reader io.Reader
 	if body != "" {
@@ -256,7 +350,7 @@ func doJSON(t *testing.T, client *http.Client, method, target, body string) map[
 	if err != nil {
 		t.Fatalf("request: %v", err)
 	}
-	request.Header.Set("Authorization", "Bearer test-token")
+	request.Header.Set("Authorization", "Bearer "+token)
 	if body != "" {
 		request.Header.Set("Content-Type", "application/json")
 	}
@@ -278,11 +372,16 @@ func doJSON(t *testing.T, client *http.Client, method, target, body string) map[
 
 func doJSONStatus(t *testing.T, client *http.Client, method, target, body string) int {
 	t.Helper()
+	return doJSONStatusToken(t, client, method, target, body, "test-token")
+}
+
+func doJSONStatusToken(t *testing.T, client *http.Client, method, target, body, token string) int {
+	t.Helper()
 	request, err := http.NewRequest(method, target, bytes.NewBufferString(body))
 	if err != nil {
 		t.Fatalf("request: %v", err)
 	}
-	request.Header.Set("Authorization", "Bearer test-token")
+	request.Header.Set("Authorization", "Bearer "+token)
 	request.Header.Set("Content-Type", "application/json")
 	resp, err := client.Do(request)
 	if err != nil {
