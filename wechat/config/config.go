@@ -45,6 +45,7 @@ type PublishConfig struct {
 	TitleInput           string              `json:"title_input"`
 	DescriptionArea      string              `json:"description_area"`
 	ContentListPath      string              `json:"content_list_path"`
+	ShortLinkPath        string              `json:"short_link_path"`
 	BackfillPageSize     int                 `json:"backfill_page_size"`
 	PlatformPathContains string              `json:"platform_path_contains"`
 	LoginPathContains    string              `json:"login_path_contains"`
@@ -74,6 +75,7 @@ type CrawlConfig struct {
 	ContentURL            string              `json:"content_url"`
 	ContentListPath       string              `json:"content_list_path"`
 	CommentListPath       string              `json:"comment_list_path"`
+	ShortLinkPath         string              `json:"short_link_path"`
 	ProfileURL            string              `json:"profile_url"`
 	LoginURL              string              `json:"login_url"`
 	ShadowHost            string              `json:"shadow_host"`
@@ -199,6 +201,7 @@ func Default() File {
 			TitleInput:           publishDefaults.TitleInput,
 			DescriptionArea:      publishDefaults.DescriptionArea,
 			ContentListPath:      publishDefaults.ContentListPath,
+			ShortLinkPath:        publishDefaults.ShortLinkPath,
 			BackfillPageSize:     publishDefaults.BackfillPageSize,
 			PlatformPathContains: publishDefaults.PlatformPathContains,
 			LoginPathContains:    publishDefaults.LoginPathContains,
@@ -226,6 +229,7 @@ func Default() File {
 			ContentURL:            crawlDefaults.ContentURL,
 			ContentListPath:       crawlDefaults.ContentListPath,
 			CommentListPath:       crawlDefaults.CommentListPath,
+			ShortLinkPath:         crawlDefaults.ShortLinkPath,
 			ProfileURL:            crawlDefaults.ProfileURL,
 			LoginURL:              crawlDefaults.LoginURL,
 			ShadowHost:            crawlDefaults.ShadowHost,
@@ -421,6 +425,7 @@ func (c File) PublishOptions() publish.Options {
 		TitleInput:           c.Publish.TitleInput,
 		DescriptionArea:      c.Publish.DescriptionArea,
 		ContentListPath:      c.Publish.ContentListPath,
+		ShortLinkPath:        c.Publish.ShortLinkPath,
 		BackfillPageSize:     c.Publish.BackfillPageSize,
 		PlatformPathContains: c.Publish.PlatformPathContains,
 		LoginPathContains:    c.Publish.LoginPathContains,
@@ -452,6 +457,7 @@ func (c File) CrawlOptions() crawl.Options {
 		ContentURL:            c.Crawl.ContentURL,
 		ContentListPath:       c.Crawl.ContentListPath,
 		CommentListPath:       c.Crawl.CommentListPath,
+		ShortLinkPath:         c.Crawl.ShortLinkPath,
 		ProfileURL:            c.Crawl.ProfileURL,
 		LoginURL:              c.Crawl.LoginURL,
 		ShadowHost:            c.Crawl.ShadowHost,

@@ -1,5 +1,16 @@
 # 变更记录
 
+## 0.30.0 - 2026-12-31
+
+- `wechat.videos.crawl` 升级为 `0.7.0`：
+  - 每条已发布内容增加公开短链 `url`；
+  - 新增 `short_link_path` 配置；
+  - 真实账号验证：4 条视频均取得 `https://weixin.qq.com/sph/...` 短链。
+- `wechat.videos.publish` 升级为 `0.6.0`：
+  - 发布后回填增加公开短链 `video_url`；
+  - 新增 `short_link_path` 配置；
+  - 短链接口通过 crawl 真实账号验证，publish 结果字段的再次真实发表待复核。
+
 ## 0.29.0 - 2026-12-31
 
 - `wechat.videos.publish` 升级为 `0.5.0`：

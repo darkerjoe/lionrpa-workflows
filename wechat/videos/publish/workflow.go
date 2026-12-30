@@ -32,6 +32,7 @@ const (
 	defaultVideoInput      = `input[type=file][accept*="video"]`
 	defaultCoverInput      = `input[type=file][accept*="image"]`
 	defaultContentListPath = "/micro/content/cgi-bin/mmfinderassistant-bin/post/post_list"
+	defaultShortLinkPath   = "/micro/content/cgi-bin/mmfinderassistant-bin/post/get_object_short_link"
 	defaultTitleInput      = `input[placeholder="填写短标题有机会获得更多流量"]`
 	defaultDescriptionArea = ".input-editor"
 
@@ -60,6 +61,7 @@ type Options struct {
 	TitleInput       string
 	DescriptionArea  string
 	ContentListPath  string
+	ShortLinkPath    string
 	BackfillPageSize int
 
 	PlatformPathContains string
@@ -98,6 +100,7 @@ func DefaultOptions() Options {
 		TitleInput:           defaultTitleInput,
 		DescriptionArea:      defaultDescriptionArea,
 		ContentListPath:      defaultContentListPath,
+		ShortLinkPath:        defaultShortLinkPath,
 		BackfillPageSize:     50,
 		PlatformPathContains: defaultPlatformPathContains,
 		LoginPathContains:    defaultLoginPathContains,
@@ -150,6 +153,9 @@ func (o Options) withDefaults() Options {
 	}
 	if o.ContentListPath == "" {
 		o.ContentListPath = defaults.ContentListPath
+	}
+	if o.ShortLinkPath == "" {
+		o.ShortLinkPath = defaults.ShortLinkPath
 	}
 	if o.BackfillPageSize == 0 {
 		o.BackfillPageSize = defaults.BackfillPageSize
@@ -220,7 +226,7 @@ func (o Options) withDefaults() Options {
 func (o Options) validate() error {
 	if o.ChannelName == "" || o.HomeURL == "" || o.LoginURL == "" || o.ShadowHost == "" ||
 		o.VideoInput == "" || o.CoverInput == "" || o.TitleInput == "" || o.DescriptionArea == "" ||
-		o.ContentListPath == "" ||
+		o.ContentListPath == "" || o.ShortLinkPath == "" ||
 		o.PlatformPathContains == "" || o.LoginPathContains == "" || o.CreatePathContains == "" ||
 		o.ListPathContains == "" || o.LoginButtonSelector == "" || o.LoginButtonText == "" ||
 		o.CreateButtonText == "" || o.PublishButtonText == "" || o.CoverEditButtonText == "" ||
@@ -258,6 +264,7 @@ type PublishWorkflow struct {
 	titleInput       string
 	descriptionArea  string
 	contentListPath  string
+	shortLinkPath    string
 	backfillPageSize int
 
 	platformPathContains string
@@ -311,6 +318,7 @@ func newPublishWorkflow(opts Options) *PublishWorkflow {
 		titleInput:           opts.TitleInput,
 		descriptionArea:      opts.DescriptionArea,
 		contentListPath:      opts.ContentListPath,
+		shortLinkPath:        opts.ShortLinkPath,
 		backfillPageSize:     opts.BackfillPageSize,
 		platformPathContains: opts.PlatformPathContains,
 		loginPathContains:    opts.LoginPathContains,
@@ -339,7 +347,7 @@ func newPublishWorkflow(opts Options) *PublishWorkflow {
 func (w *PublishWorkflow) Name() string { return "wechat.videos.publish" }
 
 // Version returns the workflow version.
-func (w *PublishWorkflow) Version() string { return "0.5.0" }
+func (w *PublishWorkflow) Version() string { return "0.6.0" }
 
 // Description explains what the workflow does.
 func (w *PublishWorkflow) Description() string {
@@ -450,6 +458,9 @@ func (w *PublishWorkflow) backfill(ctx context.Context, page *platform.Page, tit
 		if err == nil {
 			for _, item := range items {
 				if strings.TrimSpace(item.Title) == strings.TrimSpace(title) {
+					if shortURL, shortErr := w.fetchShortLink(ctx, page, item.PlatformID); shortErr == nil {
+						item.URL = shortURL
+					}
 					found = item
 					ok = true
 					return true, nil
@@ -464,6 +475,9 @@ func (w *PublishWorkflow) backfill(ctx context.Context, page *platform.Page, tit
 				return false, nil
 			}
 			if time.Since(candidateSince) >= w.backfillStable {
+				if shortURL, shortErr := w.fetchShortLink(ctx, page, item.PlatformID); shortErr == nil {
+					item.URL = shortURL
+				}
 				found = item
 				ok = true
 				return true, nil

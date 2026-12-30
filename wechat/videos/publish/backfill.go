@@ -119,3 +119,62 @@ func (w *PublishWorkflow) findPublishedViaAPI(
 	}
 	return platform.Video{}, false, nil
 }
+
+func (w *PublishWorkflow) fetchShortLink(
+	ctx context.Context,
+	page *platform.Page,
+	exportID string,
+) (string, error) {
+	script := fmt.Sprintf(`(async () => {
+		const store = window._store || {};
+		let aid = '';
+		try {
+			aid = JSON.parse(localStorage.getItem('__ml::aid') || '""') || '';
+		} catch (e) {
+			aid = '';
+		}
+		const device = localStorage.getItem('_finger_print_device_id') || '';
+		const path = %q;
+		const url = path + '?_aid=' + encodeURIComponent(aid) + '&_rid=' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2) + '&_pageUrl=' + encodeURIComponent(location.href);
+		const response = await fetch(url, {
+			method: 'POST',
+			credentials: 'include',
+			headers: {
+				'X-WECHAT-UIN': (store.userStore && store.userStore.fakeUin) || '0000000000',
+				'finger-print-device-id': device,
+				'Content-Type': 'application/json'
+			},
+			body: JSON.stringify({exportId: %q})
+		});
+		const text = await response.text();
+		let data;
+		try {
+			data = JSON.parse(text);
+		} catch (e) {
+			data = {errCode: -1, errMsg: 'invalid json response', data: {}};
+		}
+		return data;
+	})()`, w.shortLinkPath, exportID)
+	raw, err := page.Eval(ctx, script)
+	if err != nil {
+		return "", err
+	}
+	encoded, err := json.Marshal(raw)
+	if err != nil {
+		return "", err
+	}
+	var response struct {
+		ErrCode int    `json:"errCode"`
+		ErrMsg  string `json:"errMsg"`
+		Data    struct {
+			ShortURL string `json:"shortUrl"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(encoded, &response); err != nil {
+		return "", err
+	}
+	if response.ErrCode != 0 {
+		return "", fmt.Errorf("video short link API: errCode=%d errMsg=%s", response.ErrCode, response.ErrMsg)
+	}
+	return response.Data.ShortURL, nil
+}

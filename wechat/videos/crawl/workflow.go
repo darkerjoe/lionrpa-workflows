@@ -27,6 +27,7 @@ const (
 	defaultContentURL            = "https://channels.weixin.qq.com/platform/post/list"
 	defaultContentListPath       = "/micro/content/cgi-bin/mmfinderassistant-bin/post/post_list"
 	defaultCommentListPath       = "/micro/content/cgi-bin/mmfinderassistant-bin/comment/comment_list"
+	defaultShortLinkPath         = "/micro/content/cgi-bin/mmfinderassistant-bin/post/get_object_short_link"
 	defaultProfileURL            = "https://channels.weixin.qq.com/platform"
 	defaultLoginURL              = "https://channels.weixin.qq.com/login.html"
 	defaultProfileNameSelector   = ".finder-nickname"
@@ -59,6 +60,7 @@ type Options struct {
 	ContentURL            string
 	ContentListPath       string
 	CommentListPath       string
+	ShortLinkPath         string
 	ProfileURL            string
 	LoginURL              string
 	ShadowHost            string
@@ -96,6 +98,7 @@ func DefaultOptions() Options {
 		ContentURL:            defaultContentURL,
 		ContentListPath:       defaultContentListPath,
 		CommentListPath:       defaultCommentListPath,
+		ShortLinkPath:         defaultShortLinkPath,
 		ProfileURL:            defaultProfileURL,
 		LoginURL:              defaultLoginURL,
 		ShadowHost:            defaultShadowHost,
@@ -139,6 +142,9 @@ func (o Options) withDefaults() Options {
 	}
 	if o.CommentListPath == "" {
 		o.CommentListPath = defaults.CommentListPath
+	}
+	if o.ShortLinkPath == "" {
+		o.ShortLinkPath = defaults.ShortLinkPath
 	}
 	if o.ProfileURL == "" {
 		o.ProfileURL = defaults.ProfileURL
@@ -232,7 +238,7 @@ func (o Options) validateRaw() error {
 }
 
 func (o Options) validate() error {
-	if o.ChannelName == "" || o.ContentURL == "" || o.ContentListPath == "" || o.CommentListPath == "" || o.ProfileURL == "" || o.LoginURL == "" || o.ShadowHost == "" ||
+	if o.ChannelName == "" || o.ContentURL == "" || o.ContentListPath == "" || o.CommentListPath == "" || o.ShortLinkPath == "" || o.ProfileURL == "" || o.LoginURL == "" || o.ShadowHost == "" ||
 		o.ProfileNameSelector == "" || o.ProfileIDSelector == "" || o.ProfileMetricSelector == "" ||
 		o.ProfileVideoLabel == "" || o.ProfileFollowersLabel == "" ||
 		o.ItemSelector == "" || o.TitleSelector == "" || o.PlatformIDAttribute == "" ||
@@ -261,6 +267,7 @@ type CrawlWorkflow struct {
 	contentURL            string
 	contentListPath       string
 	commentListPath       string
+	shortLinkPath         string
 	profileURL            string
 	loginURL              string
 	shadowHost            string
@@ -316,6 +323,7 @@ func newCrawlWorkflow(opts Options) *CrawlWorkflow {
 		contentURL:            opts.ContentURL,
 		contentListPath:       opts.ContentListPath,
 		commentListPath:       opts.CommentListPath,
+		shortLinkPath:         opts.ShortLinkPath,
 		profileURL:            opts.ProfileURL,
 		loginURL:              opts.LoginURL,
 		shadowHost:            opts.ShadowHost,
@@ -350,7 +358,7 @@ func newCrawlWorkflow(opts Options) *CrawlWorkflow {
 func (w *CrawlWorkflow) Name() string { return "wechat.videos.crawl" }
 
 // Version returns the workflow version.
-func (w *CrawlWorkflow) Version() string { return "0.6.0" }
+func (w *CrawlWorkflow) Version() string { return "0.7.0" }
 
 // Description explains what the workflow does.
 func (w *CrawlWorkflow) Description() string {

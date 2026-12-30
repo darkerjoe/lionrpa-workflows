@@ -109,7 +109,8 @@ func TestCrawlPublishedVideos(t *testing.T) {
 	}
 	first := output.Items[0]
 	if first.PlatformID != "video-1" || first.Title != "第一条" || first.Status != "published" ||
-		first.CoverURL == "" || first.Description == "" || len(first.Comments) != 1 {
+		first.CoverURL == "" || first.Description == "" || first.URL != "https://weixin.qq.com/sph/video-1" ||
+		len(first.Comments) != 1 {
 		t.Fatalf("first item = %#v", first)
 	}
 	if first.Metrics["views"] != "100" || first.Metrics["likes"] != "5" || first.Metrics["comments"] != "1" {
@@ -319,6 +320,14 @@ customElements.define('wujie-app', class extends HTMLElement {
 				"downContinueFlag": 0
 			}
 		}`)
+	})
+	mux.HandleFunc("/micro/content/cgi-bin/mmfinderassistant-bin/post/get_object_short_link", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "method", http.StatusMethodNotAllowed)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, `{"errCode":0,"errMsg":"request successful","data":{"shortUrl":"https://weixin.qq.com/sph/video-1"}}`)
 	})
 	mux.HandleFunc("/login.html", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
