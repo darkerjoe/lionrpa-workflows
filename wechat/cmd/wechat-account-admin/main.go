@@ -214,9 +214,19 @@ func runLogin(args []string) error {
 	if err != nil {
 		return err
 	}
-	loginWorkflow, err := login.NewWithOptions(wfCfg.LoginOptions())
-	if err != nil {
-		return err
+	var loginWorkflow rpaflow.Workflow
+	if acct.Product == "store-shop" {
+		storeLogin, storeLoginErr := wfCfg.StoreLoginWorkflow()
+		if storeLoginErr != nil {
+			return storeLoginErr
+		}
+		loginWorkflow = storeLogin
+	} else {
+		videoLogin, videoLoginErr := login.NewWithOptions(wfCfg.LoginOptions())
+		if videoLoginErr != nil {
+			return videoLoginErr
+		}
+		loginWorkflow = videoLogin
 	}
 	handler := newQRHandler()
 	defer handler.Cleanup()
@@ -247,6 +257,11 @@ func runLogin(args []string) error {
 		acct.ReauthRequiredAt = nil
 		acct.CheckFailures = 0
 		acct.FailureReason = ""
+		if acct.Product == "store-shop" {
+			if current := currentStoreAccountID(result.Output); current != "" {
+				acct.ExternalAccountID = current
+			}
+		}
 		if _, err := store.Update(ctx, acct); err != nil {
 			return err
 		}
@@ -370,6 +385,24 @@ func runSelectStore(args []string) error {
 	default:
 		return fmt.Errorf("business account selection ended with status %q", result.Status)
 	}
+}
+
+func currentStoreAccountID(raw json.RawMessage) string {
+	var output struct {
+		Records []struct {
+			UID     string `json:"uid"`
+			Current bool   `json:"current"`
+		} `json:"records"`
+	}
+	if err := json.Unmarshal(raw, &output); err != nil {
+		return ""
+	}
+	for _, item := range output.Records {
+		if item.Current {
+			return item.UID
+		}
+	}
+	return ""
 }
 
 type qrHandler struct {

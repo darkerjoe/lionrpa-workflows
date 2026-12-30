@@ -668,9 +668,19 @@ func (s *Server) runLogin(session *loginSession, item account.Account) error {
 	if err != nil {
 		return err
 	}
-	loginWorkflow, err := login.NewWithOptions(s.wechat.LoginOptions())
-	if err != nil {
-		return err
+	var loginWorkflow rpaflow.Workflow
+	if item.Product == storeShopProduct {
+		storeLogin, storeLoginErr := s.wechat.StoreLoginWorkflow()
+		if storeLoginErr != nil {
+			return storeLoginErr
+		}
+		loginWorkflow = storeLogin
+	} else {
+		videoLogin, videoLoginErr := login.NewWithOptions(s.wechat.LoginOptions())
+		if videoLoginErr != nil {
+			return videoLoginErr
+		}
+		loginWorkflow = videoLogin
 	}
 	handler := &sessionHumanHandler{server: s, sessionID: session.ID}
 	eng, err := engine.New(engine.Options{
@@ -704,6 +714,11 @@ func (s *Server) runLogin(session *loginSession, item account.Account) error {
 		item.ReauthRequiredAt = nil
 		item.CheckFailures = 0
 		item.FailureReason = ""
+		if item.Product == storeShopProduct {
+			if current := currentBusinessAccountID(result.Output); current != "" {
+				item.ExternalAccountID = current
+			}
+		}
 		if _, err := s.store.Update(context.Background(), item); err != nil {
 			return err
 		}

@@ -550,6 +550,11 @@ func (c File) AccountsWorkflow() (*store.AccountsWorkflow, error) {
 	return store.NewAccountsWithOptions(c.Store.AccountsOptions())
 }
 
+// StoreLoginWorkflow builds the shop QR login workflow from the file.
+func (c File) StoreLoginWorkflow() (*store.LoginWorkflow, error) {
+	return store.NewLoginWithOptions(c.Store.AccountsOptions())
+}
+
 // SelectAccountWorkflow builds the persistent-profile business account switch workflow.
 func (c File) SelectAccountWorkflow() (*store.SelectAccountWorkflow, error) {
 	return store.NewSelectAccountWithOptions(c.Store.AccountsOptions())

@@ -121,10 +121,15 @@ func run(rpaConfigPath, wechatConfigPath string, once bool, logger *slog.Logger)
 	if err != nil {
 		return err
 	}
+	storeLoginWorkflow, err := wfCfg.StoreLoginWorkflow()
+	if err != nil {
+		return err
+	}
 	workflowNames := map[string]bool{
-		publishWorkflow.Name(): true,
-		crawlWorkflow.Name():   true,
-		loginWorkflow.Name():   true,
+		publishWorkflow.Name():    true,
+		crawlWorkflow.Name():      true,
+		loginWorkflow.Name():      true,
+		storeLoginWorkflow.Name(): true,
 	}
 	if !workflowNames[rpaCfg.Keeper.Workflow] {
 		return fmt.Errorf("keeper workflow %q is not registered by this worker", rpaCfg.Keeper.Workflow)
@@ -132,15 +137,21 @@ func run(rpaConfigPath, wechatConfigPath string, once bool, logger *slog.Logger)
 
 	eng, err := engine.New(engine.Options{
 		Channels:  []channel.Channel{webChannel},
-		Workflows: []rpaflow.Workflow{publishWorkflow, crawlWorkflow, loginWorkflow},
+		Workflows: []rpaflow.Workflow{publishWorkflow, crawlWorkflow, loginWorkflow, storeLoginWorkflow},
 	})
 	if err != nil {
 		return err
 	}
 	accountKeeper, err := keeper.New(keeper.Options{
-		Store:      store,
-		Engine:     eng,
-		Workflow:   rpaCfg.Keeper.Workflow,
+		Store:    store,
+		Engine:   eng,
+		Workflow: rpaCfg.Keeper.Workflow,
+		WorkflowFor: func(item account.Account) string {
+			if item.Product == "store-shop" {
+				return storeLoginWorkflow.Name()
+			}
+			return rpaCfg.Keeper.Workflow
+		},
 		Interval:   rpaCfg.Keeper.Interval.Std(),
 		MaxJitter:  rpaCfg.Keeper.MaxJitter.Std(),
 		MaxBackoff: rpaCfg.Keeper.MaxBackoff.Std(),

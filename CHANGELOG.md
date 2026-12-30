@@ -1,5 +1,21 @@
 # 变更记录
 
+## 0.22.0 - 2026-12-31
+
+- 新增 `wechat.store.login`：
+  - 检查 store 登录态；
+  - 登录失效时通过人工 QR 流程等待扫码和微信客户端业务号选择；
+  - 登录后读取并返回业务号列表（含当前 `wx` ID）；
+  - 自动持久化登录 Cookie；
+- `wechat-account-api` 登录会话按账号 product 路由：
+  - `store-shop` 使用 `wechat.store.login`；
+  - `videos` 继续使用 `wechat.videos.login`；
+  - store 登录成功后将当前业务号写入 `ExternalAccountID`；
+- `wechat-account-admin login` 同样路由到 store 登录；
+- `wechat-account-keeper` 注册 `wechat.store.login`，通过 core `v0.12.0` 的 `WorkflowFor` 按账号 product 巡检；
+- `wechat-task-worker` 注册 store 登录 workflow；
+- 实测商家测试账号 `acc-9647...` 通过 API 登录检查成功：状态 `active`、`external_account_id=wx052a502bf26ec2dd`，keeper 巡检成功。
+
 ## 0.21.0 - 2026-12-31
 
 - RPA Account API 新增业务号接口：

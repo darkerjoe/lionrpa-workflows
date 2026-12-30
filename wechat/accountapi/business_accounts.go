@@ -43,6 +43,19 @@ type businessAccountWorkflowOutput struct {
 	Records         []businessAccountView `json:"records"`
 }
 
+func currentBusinessAccountID(raw json.RawMessage) string {
+	var output businessAccountWorkflowOutput
+	if err := json.Unmarshal(raw, &output); err != nil {
+		return ""
+	}
+	for _, item := range output.Records {
+		if item.Current {
+			return item.UID
+		}
+	}
+	return ""
+}
+
 func (s *Server) handleListBusinessAccounts(w http.ResponseWriter, r *http.Request) {
 	item, ok := s.lookupStoreAccount(w, r)
 	if !ok {
