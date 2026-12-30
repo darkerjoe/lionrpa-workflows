@@ -117,6 +117,13 @@ func TestAccountAPITaskEnqueueListGet(t *testing.T) {
 	if missingAccount != http.StatusNotFound {
 		t.Fatalf("missing account status = %d", missingAccount)
 	}
+	cancelled := doJSON(t, client, http.MethodPost, handlerServer.URL+"/tasks/"+taskID+"/cancel", "")
+	if cancelled["status"] != "cancelled" {
+		t.Fatalf("cancelled task = %#v", cancelled)
+	}
+	if status := doJSONStatus(t, client, http.MethodPost, handlerServer.URL+"/tasks/"+taskID+"/cancel", ""); status != http.StatusConflict {
+		t.Fatalf("second cancel status = %d", status)
+	}
 }
 
 func TestAccountAPILoginSession(t *testing.T) {

@@ -1,5 +1,12 @@
 # 变更记录
 
+## 0.12.0 - 2026-12-30
+
+- 任务 API 增加 `POST /tasks/{id}/cancel`；仅 pending/needs_human 可取消，running/终态返回 409；
+- 使用 core `v0.9.0` 的任务取消与跨进程队列文件锁；
+- 任务 Claim/Update/Cancel 现在跨进程串行化；WeChat 多 Worker 仍受账号 Profile 跨进程锁缺失限制；
+- 任务 API/Worker 的 consumer 隔离不变。
+
 ## 0.11.0 - 2026-12-30
 
 - 账号 HTTP API 增加 `/tasks`：任务入队、列表、查询；

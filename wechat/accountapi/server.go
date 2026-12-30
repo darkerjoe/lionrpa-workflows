@@ -207,6 +207,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /tasks", s.handleCreateTask)
 	mux.HandleFunc("GET /tasks", s.handleListTasks)
 	mux.HandleFunc("GET /tasks/{id}", s.handleGetTask)
+	mux.HandleFunc("POST /tasks/{id}/cancel", s.handleCancelTask)
 	return s.authenticate(mux)
 }
 
@@ -406,6 +407,44 @@ func (s *Server) handleGetTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, toTaskView(item))
+}
+
+func (s *Server) handleCancelTask(w http.ResponseWriter, r *http.Request) {
+	if s.tasks == nil {
+		writeError(w, http.StatusServiceUnavailable, "task queue is not configured")
+		return
+	}
+	item, err := s.tasks.Get(r.Context(), r.PathValue("id"))
+	if errors.Is(err, task.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "task not found")
+		return
+	}
+	if errors.Is(err, task.ErrInvalid) {
+		writeError(w, http.StatusNotFound, "task not found")
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if item.ConsumerID != s.consumerID {
+		writeError(w, http.StatusNotFound, "task not found")
+		return
+	}
+	cancelled, err := s.tasks.Cancel(r.Context(), item.ID)
+	if errors.Is(err, task.ErrNotFound) || errors.Is(err, task.ErrInvalid) {
+		writeError(w, http.StatusNotFound, "task not found")
+		return
+	}
+	if errors.Is(err, task.ErrNotCancellable) {
+		writeError(w, http.StatusConflict, "task is running or already finished")
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, toTaskView(cancelled))
 }
 
 func (s *Server) handleStartLogin(w http.ResponseWriter, r *http.Request) {
