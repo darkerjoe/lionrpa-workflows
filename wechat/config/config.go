@@ -44,6 +44,8 @@ type PublishConfig struct {
 	CoverInput           string              `json:"cover_input"`
 	TitleInput           string              `json:"title_input"`
 	DescriptionArea      string              `json:"description_area"`
+	ContentListPath      string              `json:"content_list_path"`
+	BackfillPageSize     int                 `json:"backfill_page_size"`
 	PlatformPathContains string              `json:"platform_path_contains"`
 	LoginPathContains    string              `json:"login_path_contains"`
 	CreatePathContains   string              `json:"create_path_contains"`
@@ -61,6 +63,7 @@ type PublishConfig struct {
 	UITimeout            coreconfig.Duration `json:"ui_timeout"`
 	PublishTimeout       coreconfig.Duration `json:"publish_timeout"`
 	BackfillTimeout      coreconfig.Duration `json:"backfill_timeout"`
+	BackfillStable       coreconfig.Duration `json:"backfill_stable"`
 	CoverWait            coreconfig.Duration `json:"cover_wait"`
 	PollInterval         coreconfig.Duration `json:"poll_interval"`
 }
@@ -195,6 +198,8 @@ func Default() File {
 			CoverInput:           publishDefaults.CoverInput,
 			TitleInput:           publishDefaults.TitleInput,
 			DescriptionArea:      publishDefaults.DescriptionArea,
+			ContentListPath:      publishDefaults.ContentListPath,
+			BackfillPageSize:     publishDefaults.BackfillPageSize,
 			PlatformPathContains: publishDefaults.PlatformPathContains,
 			LoginPathContains:    publishDefaults.LoginPathContains,
 			CreatePathContains:   publishDefaults.CreatePathContains,
@@ -212,6 +217,7 @@ func Default() File {
 			UITimeout:            coreconfig.Duration(publishDefaults.UITimeout),
 			PublishTimeout:       coreconfig.Duration(publishDefaults.PublishTimeout),
 			BackfillTimeout:      coreconfig.Duration(publishDefaults.BackfillTimeout),
+			BackfillStable:       coreconfig.Duration(publishDefaults.BackfillStable),
 			CoverWait:            coreconfig.Duration(publishDefaults.CoverWait),
 			PollInterval:         coreconfig.Duration(publishDefaults.PollInterval),
 		},
@@ -414,6 +420,8 @@ func (c File) PublishOptions() publish.Options {
 		CoverInput:           c.Publish.CoverInput,
 		TitleInput:           c.Publish.TitleInput,
 		DescriptionArea:      c.Publish.DescriptionArea,
+		ContentListPath:      c.Publish.ContentListPath,
+		BackfillPageSize:     c.Publish.BackfillPageSize,
 		PlatformPathContains: c.Publish.PlatformPathContains,
 		LoginPathContains:    c.Publish.LoginPathContains,
 		CreatePathContains:   c.Publish.CreatePathContains,
@@ -431,6 +439,7 @@ func (c File) PublishOptions() publish.Options {
 		UITimeout:            c.Publish.UITimeout.Std(),
 		PublishTimeout:       c.Publish.PublishTimeout.Std(),
 		BackfillTimeout:      c.Publish.BackfillTimeout.Std(),
+		BackfillStable:       c.Publish.BackfillStable.Std(),
 		CoverWait:            c.Publish.CoverWait.Std(),
 		PollInterval:         c.Publish.PollInterval.Std(),
 	}

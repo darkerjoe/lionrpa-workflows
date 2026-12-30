@@ -8,6 +8,8 @@
     "cover_input": "input[type=file][accept*=\"image\"]",
     "title_input": "input[placeholder=\"填写短标题有机会获得更多流量\"]",
     "description_area": ".input-editor",
+    "content_list_path": "/micro/content/cgi-bin/mmfinderassistant-bin/post/post_list",
+    "backfill_page_size": 50,
     "platform_path_contains": "/platform",
     "login_path_contains": "/login",
     "create_path_contains": "/platform/post/create",
@@ -24,7 +26,8 @@
     "upload_timeout": "3m",
     "ui_timeout": "30s",
     "publish_timeout": "30s",
-    "backfill_timeout": "10s",
+    "backfill_timeout": "60s",
+    "backfill_stable": "15s",
     "cover_wait": "8s",
     "poll_interval": "500ms"
   },

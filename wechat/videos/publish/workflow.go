@@ -31,6 +31,7 @@ const (
 	defaultShadowHost      = "wujie-app"
 	defaultVideoInput      = `input[type=file][accept*="video"]`
 	defaultCoverInput      = `input[type=file][accept*="image"]`
+	defaultContentListPath = "/micro/content/cgi-bin/mmfinderassistant-bin/post/post_list"
 	defaultTitleInput      = `input[placeholder="填写短标题有机会获得更多流量"]`
 	defaultDescriptionArea = ".input-editor"
 
@@ -50,14 +51,16 @@ const (
 
 // Options configures the 视频号 publish workflow. Zero values use safe defaults.
 type Options struct {
-	ChannelName     string
-	HomeURL         string
-	LoginURL        string
-	ShadowHost      string
-	VideoInput      string
-	CoverInput      string
-	TitleInput      string
-	DescriptionArea string
+	ChannelName      string
+	HomeURL          string
+	LoginURL         string
+	ShadowHost       string
+	VideoInput       string
+	CoverInput       string
+	TitleInput       string
+	DescriptionArea  string
+	ContentListPath  string
+	BackfillPageSize int
 
 	PlatformPathContains string
 	LoginPathContains    string
@@ -77,6 +80,7 @@ type Options struct {
 	UITimeout       time.Duration
 	PublishTimeout  time.Duration
 	BackfillTimeout time.Duration
+	BackfillStable  time.Duration
 	CoverWait       time.Duration
 	PollInterval    time.Duration
 }
@@ -93,6 +97,8 @@ func DefaultOptions() Options {
 		CoverInput:           defaultCoverInput,
 		TitleInput:           defaultTitleInput,
 		DescriptionArea:      defaultDescriptionArea,
+		ContentListPath:      defaultContentListPath,
+		BackfillPageSize:     50,
 		PlatformPathContains: defaultPlatformPathContains,
 		LoginPathContains:    defaultLoginPathContains,
 		CreatePathContains:   defaultCreatePathContains,
@@ -109,7 +115,8 @@ func DefaultOptions() Options {
 		UploadTimeout:        3 * time.Minute,
 		UITimeout:            30 * time.Second,
 		PublishTimeout:       30 * time.Second,
-		BackfillTimeout:      10 * time.Second,
+		BackfillTimeout:      60 * time.Second,
+		BackfillStable:       15 * time.Second,
 		CoverWait:            8 * time.Second,
 		PollInterval:         500 * time.Millisecond,
 	}
@@ -140,6 +147,12 @@ func (o Options) withDefaults() Options {
 	}
 	if o.DescriptionArea == "" {
 		o.DescriptionArea = defaults.DescriptionArea
+	}
+	if o.ContentListPath == "" {
+		o.ContentListPath = defaults.ContentListPath
+	}
+	if o.BackfillPageSize == 0 {
+		o.BackfillPageSize = defaults.BackfillPageSize
 	}
 	if o.PlatformPathContains == "" {
 		o.PlatformPathContains = defaults.PlatformPathContains
@@ -192,6 +205,9 @@ func (o Options) withDefaults() Options {
 	if o.BackfillTimeout <= 0 {
 		o.BackfillTimeout = defaults.BackfillTimeout
 	}
+	if o.BackfillStable <= 0 {
+		o.BackfillStable = defaults.BackfillStable
+	}
 	if o.CoverWait <= 0 {
 		o.CoverWait = defaults.CoverWait
 	}
@@ -204,6 +220,7 @@ func (o Options) withDefaults() Options {
 func (o Options) validate() error {
 	if o.ChannelName == "" || o.HomeURL == "" || o.LoginURL == "" || o.ShadowHost == "" ||
 		o.VideoInput == "" || o.CoverInput == "" || o.TitleInput == "" || o.DescriptionArea == "" ||
+		o.ContentListPath == "" ||
 		o.PlatformPathContains == "" || o.LoginPathContains == "" || o.CreatePathContains == "" ||
 		o.ListPathContains == "" || o.LoginButtonSelector == "" || o.LoginButtonText == "" ||
 		o.CreateButtonText == "" || o.PublishButtonText == "" || o.CoverEditButtonText == "" ||
@@ -211,15 +228,18 @@ func (o Options) validate() error {
 		return errors.New("publish: channel/url/selector/label options must not be empty")
 	}
 	if o.LoginWait <= 0 || o.UploadTimeout <= 0 || o.UITimeout <= 0 || o.PublishTimeout <= 0 ||
-		o.BackfillTimeout <= 0 || o.CoverWait <= 0 || o.PollInterval <= 0 {
+		o.BackfillTimeout <= 0 || o.BackfillStable <= 0 || o.CoverWait <= 0 || o.PollInterval <= 0 {
 		return errors.New("publish: timeout options must be positive")
+	}
+	if o.BackfillPageSize < 1 {
+		return errors.New("publish: backfill page size must be positive")
 	}
 	return nil
 }
 
 func (o Options) validateRaw() error {
 	if o.LoginWait < 0 || o.UploadTimeout < 0 || o.UITimeout < 0 || o.PublishTimeout < 0 ||
-		o.BackfillTimeout < 0 || o.CoverWait < 0 || o.PollInterval < 0 {
+		o.BackfillTimeout < 0 || o.BackfillStable < 0 || o.CoverWait < 0 || o.PollInterval < 0 {
 		return errors.New("publish: timeout options must not be negative")
 	}
 	return nil
@@ -232,11 +252,13 @@ type PublishWorkflow struct {
 	homeURL  string
 	loginURL string
 
-	shadowHost      string
-	videoInput      string
-	coverInput      string
-	titleInput      string
-	descriptionArea string
+	shadowHost       string
+	videoInput       string
+	coverInput       string
+	titleInput       string
+	descriptionArea  string
+	contentListPath  string
+	backfillPageSize int
 
 	platformPathContains string
 	loginPathContains    string
@@ -256,6 +278,7 @@ type PublishWorkflow struct {
 	uiTimeout       time.Duration
 	publishTimeout  time.Duration
 	backfillTimeout time.Duration
+	backfillStable  time.Duration
 	coverWait       time.Duration
 	pollInterval    time.Duration
 }
@@ -287,6 +310,8 @@ func newPublishWorkflow(opts Options) *PublishWorkflow {
 		coverInput:           opts.CoverInput,
 		titleInput:           opts.TitleInput,
 		descriptionArea:      opts.DescriptionArea,
+		contentListPath:      opts.ContentListPath,
+		backfillPageSize:     opts.BackfillPageSize,
 		platformPathContains: opts.PlatformPathContains,
 		loginPathContains:    opts.LoginPathContains,
 		createPathContains:   opts.CreatePathContains,
@@ -304,6 +329,7 @@ func newPublishWorkflow(opts Options) *PublishWorkflow {
 		uiTimeout:            opts.UITimeout,
 		publishTimeout:       opts.PublishTimeout,
 		backfillTimeout:      opts.BackfillTimeout,
+		backfillStable:       opts.BackfillStable,
 		coverWait:            opts.CoverWait,
 		pollInterval:         opts.PollInterval,
 	}
@@ -313,7 +339,7 @@ func newPublishWorkflow(opts Options) *PublishWorkflow {
 func (w *PublishWorkflow) Name() string { return "wechat.videos.publish" }
 
 // Version returns the workflow version.
-func (w *PublishWorkflow) Version() string { return "0.4.0" }
+func (w *PublishWorkflow) Version() string { return "0.5.0" }
 
 // Description explains what the workflow does.
 func (w *PublishWorkflow) Description() string {
@@ -394,10 +420,11 @@ func (w *PublishWorkflow) Run(
 		return rpaflow.Result{Status: rpaflow.StatusSucceeded, Output: data}, nil
 	}
 
+	publishStartUnix := time.Now().Unix()
 	if err := w.publish(ctx, page); err != nil {
 		return failed(err)
 	}
-	backfill, confirmed := w.backfill(ctx, page, input.Title)
+	backfill, confirmed := w.backfill(ctx, page, input.Title, publishStartUnix)
 	data, err := json.Marshal(Output{
 		Published:         true,
 		FinalURL:          page.URL(ctx),
@@ -413,21 +440,38 @@ func (w *PublishWorkflow) Run(
 	return rpaflow.Result{Status: rpaflow.StatusSucceeded, Output: data}, nil
 }
 
-func (w *PublishWorkflow) backfill(ctx context.Context, page *platform.Page, title string) (platform.Video, bool) {
+func (w *PublishWorkflow) backfill(ctx context.Context, page *platform.Page, title string, sinceUnix int64) (platform.Video, bool) {
 	var found platform.Video
 	ok := false
+	candidateID := ""
+	var candidateSince time.Time
 	_ = w.waitFor(ctx, w.backfillTimeout, func() (bool, error) {
 		items, err := platform.ListVideos(ctx, page, platform.ListOptions{ShadowHost: w.shadowHost})
-		if err != nil {
-			return false, nil
+		if err == nil {
+			for _, item := range items {
+				if strings.TrimSpace(item.Title) == strings.TrimSpace(title) {
+					found = item
+					ok = true
+					return true, nil
+				}
+			}
 		}
-		for _, item := range items {
-			if strings.TrimSpace(item.Title) == strings.TrimSpace(title) {
+		item, apiOK, apiErr := w.findPublishedViaAPI(ctx, page, title, sinceUnix)
+		if apiErr == nil && apiOK {
+			if item.PlatformID != candidateID {
+				candidateID = item.PlatformID
+				candidateSince = time.Now()
+				return false, nil
+			}
+			if time.Since(candidateSince) >= w.backfillStable {
 				found = item
 				ok = true
 				return true, nil
 			}
+			return false, nil
 		}
+		candidateID = ""
+		candidateSince = time.Time{}
 		return false, nil
 	})
 	return found, ok
