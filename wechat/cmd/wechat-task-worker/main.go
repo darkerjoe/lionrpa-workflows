@@ -78,6 +78,13 @@ func run(rpaConfigPath, wechatConfigPath string, once bool, logger *slog.Logger)
 		return fmt.Errorf("open task store: %w", err)
 	}
 	defer func() { _ = queue.Close() }()
+	locker, err := account.NewFileLocker(rpaCfg.Account.StoreRoot, account.FileLockerOptions{
+		Lease:     rpaCfg.Account.LockLease.Std(),
+		Heartbeat: rpaCfg.Account.LockHeartbeat.Std(),
+	})
+	if err != nil {
+		return fmt.Errorf("create account locker: %w", err)
+	}
 
 	manager, err := browser.NewManager(browser.ManagerOptions{
 		ExecutablePath:      rpaCfg.Browser.ExecutablePath,
@@ -101,7 +108,7 @@ func run(rpaConfigPath, wechatConfigPath string, once bool, logger *slog.Logger)
 	if err != nil {
 		return err
 	}
-	webChannel, err := web.New(manager, web.Options{Accounts: accountManager})
+	webChannel, err := web.New(manager, web.Options{Accounts: accountManager, AccountLocker: locker})
 	if err != nil {
 		return err
 	}

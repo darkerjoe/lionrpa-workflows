@@ -65,6 +65,7 @@ type Server struct {
 	wechat     config.File
 	store      *account.FileStore
 	tasks      *task.FileStore
+	locker     account.Locker
 	consumerID string
 	token      string
 	logger     *slog.Logger
@@ -161,12 +162,24 @@ func New(opts Options) (*Server, error) {
 			return nil, fmt.Errorf("accountapi: open task store: %w", err)
 		}
 	}
+	locker, err := account.NewFileLocker(opts.Runtime.Account.StoreRoot, account.FileLockerOptions{
+		Lease:     opts.Runtime.Account.LockLease.Std(),
+		Heartbeat: opts.Runtime.Account.LockHeartbeat.Std(),
+	})
+	if err != nil {
+		if taskStore != nil {
+			_ = taskStore.Close()
+		}
+		_ = store.Close()
+		return nil, fmt.Errorf("accountapi: create account locker: %w", err)
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	return &Server{
 		runtime:    opts.Runtime,
 		wechat:     opts.WeChat,
 		store:      store,
 		tasks:      taskStore,
+		locker:     locker,
 		consumerID: opts.Runtime.API.ConsumerID,
 		token:      opts.Token,
 		logger:     opts.Logger,
@@ -548,7 +561,7 @@ func (s *Server) runLogin(session *loginSession, item account.Account) error {
 	if err != nil {
 		return err
 	}
-	webChannel, err := web.New(manager, web.Options{Accounts: accountManager})
+	webChannel, err := web.New(manager, web.Options{Accounts: accountManager, AccountLocker: s.locker})
 	if err != nil {
 		return err
 	}

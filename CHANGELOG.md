@@ -1,5 +1,12 @@
 # 变更记录
 
+## 0.13.0 - 2026-12-30
+
+- 账号 API 登录、账号巡检 Worker、账号管理 CLI、任务 Worker 均接入 `account.FileLocker`；
+- Web Channel 账号模式在 `Open` 前获取跨进程 Profile 文件锁，在会话关闭时释放；
+- 使用 core `v0.10.0`、web `v0.3.0`；账号 Profile 跨进程并发访问受限；
+- 锁租约/心跳来自 `account.lock_lease`/`account.lock_heartbeat` 配置。
+
 ## 0.12.0 - 2026-12-30
 
 - 任务 API 增加 `POST /tasks/{id}/cancel`；仅 pending/needs_human 可取消，running/终态返回 409；

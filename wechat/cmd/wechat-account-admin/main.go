@@ -195,12 +195,19 @@ func runLogin(args []string) error {
 		return fmt.Errorf("create browser manager: %w", err)
 	}
 	defer func() { _ = manager.Close() }()
+	locker, err := account.NewFileLocker(rpaCfg.Account.StoreRoot, account.FileLockerOptions{
+		Lease:     rpaCfg.Account.LockLease.Std(),
+		Heartbeat: rpaCfg.Account.LockHeartbeat.Std(),
+	})
+	if err != nil {
+		return fmt.Errorf("create account locker: %w", err)
+	}
 
 	accountManager, err := web.LoadAccounts(ctx, store, manager)
 	if err != nil {
 		return err
 	}
-	webChannel, err := web.New(manager, web.Options{Accounts: accountManager})
+	webChannel, err := web.New(manager, web.Options{Accounts: accountManager, AccountLocker: locker})
 	if err != nil {
 		return err
 	}

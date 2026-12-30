@@ -4,8 +4,8 @@ go 1.26.0
 
 require (
 	github.com/darkerjoe/liongo-modules/browser v0.3.0
-	github.com/darkerjoe/lionrpa v0.9.0
-	github.com/darkerjoe/lionrpa/web v0.2.0
+	github.com/darkerjoe/lionrpa v0.10.0
+	github.com/darkerjoe/lionrpa/web v0.3.0
 )
 
 require (
