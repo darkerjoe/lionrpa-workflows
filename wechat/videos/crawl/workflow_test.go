@@ -79,6 +79,7 @@ func TestCrawlPublishedVideos(t *testing.T) {
 	server := newMockListServer(t)
 	wf := New()
 	wf.contentURL = server.URL + "/platform/post/list"
+	wf.profileURL = server.URL + "/platform"
 	wf.loginURL = server.URL + "/login.html"
 	wf.uiTimeout = 10 * time.Second
 
@@ -112,6 +113,11 @@ func TestCrawlPublishedVideos(t *testing.T) {
 	}
 	if first.Metrics["views"] != "100" || first.Metrics["likes"] != "5" {
 		t.Fatalf("metrics = %#v", first.Metrics)
+	}
+	if output.Profile == nil || output.Profile.Name != "测试达人" || output.Profile.FinderID != "sph_test" ||
+		output.Profile.VideoCount == nil || *output.Profile.VideoCount != 3 ||
+		output.Profile.Followers == nil || *output.Profile.Followers != 712 {
+		t.Fatalf("profile = %#v", output.Profile)
 	}
 	if output.SourceURL != server.URL+"/platform/post/list" || output.CapturedAt.IsZero() {
 		t.Fatalf("source/captured = %q / %v", output.SourceURL, output.CapturedAt)
@@ -198,6 +204,17 @@ func newTestEngine(t *testing.T, wf *CrawlWorkflow, chrome string) (*engine.Engi
 func newMockListServer(t *testing.T) *httptest.Server {
 	t.Helper()
 	mux := http.NewServeMux()
+	mux.HandleFunc("/platform", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		fmt.Fprint(w, `<!doctype html><html><body>
+<h2 class="finder-nickname">测试达人</h2>
+<span class="finder-uniq-id">sph_test</span>
+<div class="finder-content-info">
+  <div><span>视频</span><span class="finder-info-num">3</span></div>
+  <div><span>关注者</span><span class="finder-info-num">712</span></div>
+</div>
+</body></html>`)
+	})
 	mux.HandleFunc("/platform/post/list", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		fmt.Fprint(w, `<!doctype html><html><body>

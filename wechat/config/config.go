@@ -67,27 +67,33 @@ type PublishConfig struct {
 
 // CrawlConfig configures wechat.videos.crawl.
 type CrawlConfig struct {
-	ChannelName          string              `json:"channel"`
-	ContentURL           string              `json:"content_url"`
-	LoginURL             string              `json:"login_url"`
-	ShadowHost           string              `json:"shadow_host"`
-	ItemSelector         string              `json:"item_selector"`
-	TitleSelector        string              `json:"title_selector"`
-	PlatformIDAttribute  string              `json:"platform_id_attribute"`
-	StatusAttribute      string              `json:"status_attribute"`
-	PublishedAtAttribute string              `json:"published_at_attribute"`
-	LinkSelector         string              `json:"link_selector"`
-	ImageSelector        string              `json:"image_selector"`
-	MetricSelector       string              `json:"metric_selector"`
-	MetricNameAttribute  string              `json:"metric_name_attribute"`
-	MetricValueAttribute string              `json:"metric_value_attribute"`
-	PlatformPathContains string              `json:"platform_path_contains"`
-	LoginPathContains    string              `json:"login_path_contains"`
-	UITimeout            coreconfig.Duration `json:"ui_timeout"`
-	LoginWait            coreconfig.Duration `json:"login_wait"`
-	PollInterval         coreconfig.Duration `json:"poll_interval"`
-	DefaultMaxItems      int                 `json:"default_max_items"`
-	MaxAllowedItems      int                 `json:"max_allowed_items"`
+	ChannelName           string              `json:"channel"`
+	ContentURL            string              `json:"content_url"`
+	ProfileURL            string              `json:"profile_url"`
+	LoginURL              string              `json:"login_url"`
+	ShadowHost            string              `json:"shadow_host"`
+	ProfileNameSelector   string              `json:"profile_name_selector"`
+	ProfileIDSelector     string              `json:"profile_id_selector"`
+	ProfileMetricSelector string              `json:"profile_metric_selector"`
+	ProfileVideoLabel     string              `json:"profile_video_label"`
+	ProfileFollowersLabel string              `json:"profile_followers_label"`
+	ItemSelector          string              `json:"item_selector"`
+	TitleSelector         string              `json:"title_selector"`
+	PlatformIDAttribute   string              `json:"platform_id_attribute"`
+	StatusAttribute       string              `json:"status_attribute"`
+	PublishedAtAttribute  string              `json:"published_at_attribute"`
+	LinkSelector          string              `json:"link_selector"`
+	ImageSelector         string              `json:"image_selector"`
+	MetricSelector        string              `json:"metric_selector"`
+	MetricNameAttribute   string              `json:"metric_name_attribute"`
+	MetricValueAttribute  string              `json:"metric_value_attribute"`
+	PlatformPathContains  string              `json:"platform_path_contains"`
+	LoginPathContains     string              `json:"login_path_contains"`
+	UITimeout             coreconfig.Duration `json:"ui_timeout"`
+	LoginWait             coreconfig.Duration `json:"login_wait"`
+	PollInterval          coreconfig.Duration `json:"poll_interval"`
+	DefaultMaxItems       int                 `json:"default_max_items"`
+	MaxAllowedItems       int                 `json:"max_allowed_items"`
 }
 
 // LoginConfig configures wechat.videos.login.
@@ -206,27 +212,33 @@ func Default() File {
 			PollInterval:         coreconfig.Duration(publishDefaults.PollInterval),
 		},
 		Crawl: CrawlConfig{
-			ChannelName:          crawlDefaults.ChannelName,
-			ContentURL:           crawlDefaults.ContentURL,
-			LoginURL:             crawlDefaults.LoginURL,
-			ShadowHost:           crawlDefaults.ShadowHost,
-			ItemSelector:         crawlDefaults.ItemSelector,
-			TitleSelector:        crawlDefaults.TitleSelector,
-			PlatformIDAttribute:  crawlDefaults.PlatformIDAttribute,
-			StatusAttribute:      crawlDefaults.StatusAttribute,
-			PublishedAtAttribute: crawlDefaults.PublishedAtAttribute,
-			LinkSelector:         crawlDefaults.LinkSelector,
-			ImageSelector:        crawlDefaults.ImageSelector,
-			MetricSelector:       crawlDefaults.MetricSelector,
-			MetricNameAttribute:  crawlDefaults.MetricNameAttribute,
-			MetricValueAttribute: crawlDefaults.MetricValueAttribute,
-			PlatformPathContains: crawlDefaults.PlatformPathContains,
-			LoginPathContains:    crawlDefaults.LoginPathContains,
-			UITimeout:            coreconfig.Duration(crawlDefaults.UITimeout),
-			LoginWait:            coreconfig.Duration(crawlDefaults.LoginWait),
-			PollInterval:         coreconfig.Duration(crawlDefaults.PollInterval),
-			DefaultMaxItems:      crawlDefaults.DefaultMaxItems,
-			MaxAllowedItems:      crawlDefaults.MaxAllowedItems,
+			ChannelName:           crawlDefaults.ChannelName,
+			ContentURL:            crawlDefaults.ContentURL,
+			ProfileURL:            crawlDefaults.ProfileURL,
+			LoginURL:              crawlDefaults.LoginURL,
+			ShadowHost:            crawlDefaults.ShadowHost,
+			ProfileNameSelector:   crawlDefaults.ProfileNameSelector,
+			ProfileIDSelector:     crawlDefaults.ProfileIDSelector,
+			ProfileMetricSelector: crawlDefaults.ProfileMetricSelector,
+			ProfileVideoLabel:     crawlDefaults.ProfileVideoLabel,
+			ProfileFollowersLabel: crawlDefaults.ProfileFollowersLabel,
+			ItemSelector:          crawlDefaults.ItemSelector,
+			TitleSelector:         crawlDefaults.TitleSelector,
+			PlatformIDAttribute:   crawlDefaults.PlatformIDAttribute,
+			StatusAttribute:       crawlDefaults.StatusAttribute,
+			PublishedAtAttribute:  crawlDefaults.PublishedAtAttribute,
+			LinkSelector:          crawlDefaults.LinkSelector,
+			ImageSelector:         crawlDefaults.ImageSelector,
+			MetricSelector:        crawlDefaults.MetricSelector,
+			MetricNameAttribute:   crawlDefaults.MetricNameAttribute,
+			MetricValueAttribute:  crawlDefaults.MetricValueAttribute,
+			PlatformPathContains:  crawlDefaults.PlatformPathContains,
+			LoginPathContains:     crawlDefaults.LoginPathContains,
+			UITimeout:             coreconfig.Duration(crawlDefaults.UITimeout),
+			LoginWait:             coreconfig.Duration(crawlDefaults.LoginWait),
+			PollInterval:          coreconfig.Duration(crawlDefaults.PollInterval),
+			DefaultMaxItems:       crawlDefaults.DefaultMaxItems,
+			MaxAllowedItems:       crawlDefaults.MaxAllowedItems,
 		},
 		Login: LoginConfig{
 			ChannelName:          loginDefaults.ChannelName,
@@ -419,27 +431,33 @@ func (c File) PublishOptions() publish.Options {
 // CrawlOptions converts the file section to workflow options.
 func (c File) CrawlOptions() crawl.Options {
 	return crawl.Options{
-		ChannelName:          c.Crawl.ChannelName,
-		ContentURL:           c.Crawl.ContentURL,
-		LoginURL:             c.Crawl.LoginURL,
-		ShadowHost:           c.Crawl.ShadowHost,
-		ItemSelector:         c.Crawl.ItemSelector,
-		TitleSelector:        c.Crawl.TitleSelector,
-		PlatformIDAttribute:  c.Crawl.PlatformIDAttribute,
-		StatusAttribute:      c.Crawl.StatusAttribute,
-		PublishedAtAttribute: c.Crawl.PublishedAtAttribute,
-		LinkSelector:         c.Crawl.LinkSelector,
-		ImageSelector:        c.Crawl.ImageSelector,
-		MetricSelector:       c.Crawl.MetricSelector,
-		MetricNameAttribute:  c.Crawl.MetricNameAttribute,
-		MetricValueAttribute: c.Crawl.MetricValueAttribute,
-		PlatformPathContains: c.Crawl.PlatformPathContains,
-		LoginPathContains:    c.Crawl.LoginPathContains,
-		UITimeout:            c.Crawl.UITimeout.Std(),
-		LoginWait:            c.Crawl.LoginWait.Std(),
-		PollInterval:         c.Crawl.PollInterval.Std(),
-		DefaultMaxItems:      c.Crawl.DefaultMaxItems,
-		MaxAllowedItems:      c.Crawl.MaxAllowedItems,
+		ChannelName:           c.Crawl.ChannelName,
+		ContentURL:            c.Crawl.ContentURL,
+		ProfileURL:            c.Crawl.ProfileURL,
+		LoginURL:              c.Crawl.LoginURL,
+		ShadowHost:            c.Crawl.ShadowHost,
+		ProfileNameSelector:   c.Crawl.ProfileNameSelector,
+		ProfileIDSelector:     c.Crawl.ProfileIDSelector,
+		ProfileMetricSelector: c.Crawl.ProfileMetricSelector,
+		ProfileVideoLabel:     c.Crawl.ProfileVideoLabel,
+		ProfileFollowersLabel: c.Crawl.ProfileFollowersLabel,
+		ItemSelector:          c.Crawl.ItemSelector,
+		TitleSelector:         c.Crawl.TitleSelector,
+		PlatformIDAttribute:   c.Crawl.PlatformIDAttribute,
+		StatusAttribute:       c.Crawl.StatusAttribute,
+		PublishedAtAttribute:  c.Crawl.PublishedAtAttribute,
+		LinkSelector:          c.Crawl.LinkSelector,
+		ImageSelector:         c.Crawl.ImageSelector,
+		MetricSelector:        c.Crawl.MetricSelector,
+		MetricNameAttribute:   c.Crawl.MetricNameAttribute,
+		MetricValueAttribute:  c.Crawl.MetricValueAttribute,
+		PlatformPathContains:  c.Crawl.PlatformPathContains,
+		LoginPathContains:     c.Crawl.LoginPathContains,
+		UITimeout:             c.Crawl.UITimeout.Std(),
+		LoginWait:             c.Crawl.LoginWait.Std(),
+		PollInterval:          c.Crawl.PollInterval.Std(),
+		DefaultMaxItems:       c.Crawl.DefaultMaxItems,
+		MaxAllowedItems:       c.Crawl.MaxAllowedItems,
 	}
 }
 

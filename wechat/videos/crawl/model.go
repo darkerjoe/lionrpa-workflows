@@ -32,10 +32,19 @@ type Video struct {
 	Metrics     map[string]string `json:"metrics,omitempty"`
 }
 
+// Profile is the public profile header of the logged-in 视频号.
+type Profile struct {
+	Name       string `json:"name"`
+	FinderID   string `json:"finder_id"`
+	VideoCount *int   `json:"video_count,omitempty"`
+	Followers  *int   `json:"followers,omitempty"`
+}
+
 // Output is the read-only crawl result with source and capture metadata.
 type Output struct {
 	SourceURL    string    `json:"source_url"`
 	CapturedAt   time.Time `json:"captured_at"`
+	Profile      *Profile  `json:"profile,omitempty"`
 	VisibleCount int       `json:"visible_count"`
 	Truncated    bool      `json:"truncated"`
 	MatchTitle   string    `json:"match_title,omitempty"`

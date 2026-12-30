@@ -23,76 +23,94 @@ import (
 )
 
 const (
-	defaultChannelName          = "web"
-	defaultContentURL           = "https://channels.weixin.qq.com/platform/post/list"
-	defaultLoginURL             = "https://channels.weixin.qq.com/login.html"
-	defaultShadowHost           = "wujie-app"
-	defaultItemSelector         = "[data-video-item]"
-	defaultTitleSelector        = "[data-video-title]"
-	defaultPlatformIDAttribute  = "data-video-id"
-	defaultStatusAttribute      = "data-status"
-	defaultPublishedAtAttribute = "data-published-at"
-	defaultLinkSelector         = "a"
-	defaultImageSelector        = "img"
-	defaultMetricSelector       = "[data-metric]"
-	defaultMetricNameAttribute  = "data-metric"
-	defaultMetricValueAttribute = "data-value"
-	defaultPlatformPathContains = "/platform"
-	defaultLoginPathContains    = "/login"
-	defaultMaxItems             = 20
-	maxAllowedItems             = 100
+	defaultChannelName           = "web"
+	defaultContentURL            = "https://channels.weixin.qq.com/platform/post/list"
+	defaultProfileURL            = "https://channels.weixin.qq.com/platform"
+	defaultLoginURL              = "https://channels.weixin.qq.com/login.html"
+	defaultProfileNameSelector   = ".finder-nickname"
+	defaultProfileIDSelector     = ".finder-uniq-id"
+	defaultProfileMetricSelector = ".finder-info-num"
+	defaultProfileVideoLabel     = "视频"
+	defaultProfileFollowersLabel = "关注者"
+	defaultShadowHost            = "wujie-app"
+	defaultItemSelector          = "[data-video-item]"
+	defaultTitleSelector         = "[data-video-title]"
+	defaultPlatformIDAttribute   = "data-video-id"
+	defaultStatusAttribute       = "data-status"
+	defaultPublishedAtAttribute  = "data-published-at"
+	defaultLinkSelector          = "a"
+	defaultImageSelector         = "img"
+	defaultMetricSelector        = "[data-metric]"
+	defaultMetricNameAttribute   = "data-metric"
+	defaultMetricValueAttribute  = "data-value"
+	defaultPlatformPathContains  = "/platform"
+	defaultLoginPathContains     = "/login"
+	defaultMaxItems              = 20
+	maxAllowedItems              = 100
 )
 
 // Options configures the 视频号 crawl workflow. Zero values use safe defaults.
 type Options struct {
-	ChannelName          string
-	ContentURL           string
-	LoginURL             string
-	ShadowHost           string
-	ItemSelector         string
-	TitleSelector        string
-	PlatformIDAttribute  string
-	StatusAttribute      string
-	PublishedAtAttribute string
-	LinkSelector         string
-	ImageSelector        string
-	MetricSelector       string
-	MetricNameAttribute  string
-	MetricValueAttribute string
-	PlatformPathContains string
-	LoginPathContains    string
-	UITimeout            time.Duration
-	LoginWait            time.Duration
-	PollInterval         time.Duration
-	DefaultMaxItems      int
-	MaxAllowedItems      int
+	ChannelName           string
+	ContentURL            string
+	ProfileURL            string
+	LoginURL              string
+	ShadowHost            string
+	ProfileNameSelector   string
+	ProfileIDSelector     string
+	ProfileMetricSelector string
+	ProfileVideoLabel     string
+	ProfileFollowersLabel string
+	ItemSelector          string
+	TitleSelector         string
+	PlatformIDAttribute   string
+	StatusAttribute       string
+	PublishedAtAttribute  string
+	LinkSelector          string
+	ImageSelector         string
+	MetricSelector        string
+	MetricNameAttribute   string
+	MetricValueAttribute  string
+	PlatformPathContains  string
+	LoginPathContains     string
+	UITimeout             time.Duration
+	LoginWait             time.Duration
+	PollInterval          time.Duration
+	DefaultMaxItems       int
+	MaxAllowedItems       int
 }
 
 // DefaultOptions returns the built-in production defaults. Application
 // startup should load a config file and override them as needed.
 func DefaultOptions() Options {
 	return Options{
-		ChannelName:          defaultChannelName,
-		ContentURL:           defaultContentURL,
-		LoginURL:             defaultLoginURL,
-		ShadowHost:           defaultShadowHost,
-		ItemSelector:         defaultItemSelector,
-		TitleSelector:        defaultTitleSelector,
-		PlatformIDAttribute:  defaultPlatformIDAttribute,
-		StatusAttribute:      defaultStatusAttribute,
-		PublishedAtAttribute: defaultPublishedAtAttribute,
-		LinkSelector:         defaultLinkSelector,
-		ImageSelector:        defaultImageSelector,
-		MetricSelector:       defaultMetricSelector,
-		MetricNameAttribute:  defaultMetricNameAttribute,
-		MetricValueAttribute: defaultMetricValueAttribute,
-		PlatformPathContains: defaultPlatformPathContains,
-		LoginPathContains:    defaultLoginPathContains,
-		UITimeout:            30 * time.Second,
-		LoginWait:            2 * time.Minute,
-		PollInterval:         500 * time.Millisecond,
-		DefaultMaxItems:      defaultMaxItems,
-		MaxAllowedItems:      maxAllowedItems,
+		ChannelName:           defaultChannelName,
+		ContentURL:            defaultContentURL,
+		ProfileURL:            defaultProfileURL,
+		LoginURL:              defaultLoginURL,
+		ShadowHost:            defaultShadowHost,
+		ProfileNameSelector:   defaultProfileNameSelector,
+		ProfileIDSelector:     defaultProfileIDSelector,
+		ProfileMetricSelector: defaultProfileMetricSelector,
+		ProfileVideoLabel:     defaultProfileVideoLabel,
+		ProfileFollowersLabel: defaultProfileFollowersLabel,
+		ItemSelector:          defaultItemSelector,
+		TitleSelector:         defaultTitleSelector,
+		PlatformIDAttribute:   defaultPlatformIDAttribute,
+		StatusAttribute:       defaultStatusAttribute,
+		PublishedAtAttribute:  defaultPublishedAtAttribute,
+		LinkSelector:          defaultLinkSelector,
+		ImageSelector:         defaultImageSelector,
+		MetricSelector:        defaultMetricSelector,
+		MetricNameAttribute:   defaultMetricNameAttribute,
+		MetricValueAttribute:  defaultMetricValueAttribute,
+		PlatformPathContains:  defaultPlatformPathContains,
+		LoginPathContains:     defaultLoginPathContains,
+		UITimeout:             30 * time.Second,
+		LoginWait:             2 * time.Minute,
+		PollInterval:          500 * time.Millisecond,
+		DefaultMaxItems:       defaultMaxItems,
+		MaxAllowedItems:       maxAllowedItems,
 	}
 }
 
@@ -103,6 +121,24 @@ func (o Options) withDefaults() Options {
 	}
 	if o.ContentURL == "" {
 		o.ContentURL = defaults.ContentURL
+	}
+	if o.ProfileURL == "" {
+		o.ProfileURL = defaults.ProfileURL
+	}
+	if o.ProfileNameSelector == "" {
+		o.ProfileNameSelector = defaults.ProfileNameSelector
+	}
+	if o.ProfileIDSelector == "" {
+		o.ProfileIDSelector = defaults.ProfileIDSelector
+	}
+	if o.ProfileMetricSelector == "" {
+		o.ProfileMetricSelector = defaults.ProfileMetricSelector
+	}
+	if o.ProfileVideoLabel == "" {
+		o.ProfileVideoLabel = defaults.ProfileVideoLabel
+	}
+	if o.ProfileFollowersLabel == "" {
+		o.ProfileFollowersLabel = defaults.ProfileFollowersLabel
 	}
 	if o.LoginURL == "" {
 		o.LoginURL = defaults.LoginURL
@@ -172,7 +208,9 @@ func (o Options) validateRaw() error {
 }
 
 func (o Options) validate() error {
-	if o.ChannelName == "" || o.ContentURL == "" || o.LoginURL == "" || o.ShadowHost == "" ||
+	if o.ChannelName == "" || o.ContentURL == "" || o.ProfileURL == "" || o.LoginURL == "" || o.ShadowHost == "" ||
+		o.ProfileNameSelector == "" || o.ProfileIDSelector == "" || o.ProfileMetricSelector == "" ||
+		o.ProfileVideoLabel == "" || o.ProfileFollowersLabel == "" ||
 		o.ItemSelector == "" || o.TitleSelector == "" || o.PlatformIDAttribute == "" ||
 		o.StatusAttribute == "" || o.PublishedAtAttribute == "" || o.LinkSelector == "" ||
 		o.ImageSelector == "" || o.MetricSelector == "" || o.MetricNameAttribute == "" ||
@@ -193,9 +231,15 @@ func (o Options) validate() error {
 type CrawlWorkflow struct {
 	channelName string
 
-	contentURL string
-	loginURL   string
-	shadowHost string
+	contentURL            string
+	profileURL            string
+	loginURL              string
+	shadowHost            string
+	profileNameSelector   string
+	profileIDSelector     string
+	profileMetricSelector string
+	profileVideoLabel     string
+	profileFollowersLabel string
 
 	itemSelector         string
 	titleSelector        string
@@ -237,27 +281,33 @@ func NewWithOptions(opts Options) (*CrawlWorkflow, error) {
 
 func newCrawlWorkflow(opts Options) *CrawlWorkflow {
 	return &CrawlWorkflow{
-		channelName:          opts.ChannelName,
-		contentURL:           opts.ContentURL,
-		loginURL:             opts.LoginURL,
-		shadowHost:           opts.ShadowHost,
-		itemSelector:         opts.ItemSelector,
-		titleSelector:        opts.TitleSelector,
-		platformIDAttribute:  opts.PlatformIDAttribute,
-		statusAttribute:      opts.StatusAttribute,
-		publishedAtAttribute: opts.PublishedAtAttribute,
-		linkSelector:         opts.LinkSelector,
-		imageSelector:        opts.ImageSelector,
-		metricSelector:       opts.MetricSelector,
-		metricNameAttribute:  opts.MetricNameAttribute,
-		metricValueAttribute: opts.MetricValueAttribute,
-		platformPathContains: opts.PlatformPathContains,
-		loginPathContains:    opts.LoginPathContains,
-		defaultMaxItems:      opts.DefaultMaxItems,
-		maxAllowedItems:      opts.MaxAllowedItems,
-		uiTimeout:            opts.UITimeout,
-		loginWait:            opts.LoginWait,
-		pollInterval:         opts.PollInterval,
+		channelName:           opts.ChannelName,
+		contentURL:            opts.ContentURL,
+		profileURL:            opts.ProfileURL,
+		loginURL:              opts.LoginURL,
+		shadowHost:            opts.ShadowHost,
+		profileNameSelector:   opts.ProfileNameSelector,
+		profileIDSelector:     opts.ProfileIDSelector,
+		profileMetricSelector: opts.ProfileMetricSelector,
+		profileVideoLabel:     opts.ProfileVideoLabel,
+		profileFollowersLabel: opts.ProfileFollowersLabel,
+		itemSelector:          opts.ItemSelector,
+		titleSelector:         opts.TitleSelector,
+		platformIDAttribute:   opts.PlatformIDAttribute,
+		statusAttribute:       opts.StatusAttribute,
+		publishedAtAttribute:  opts.PublishedAtAttribute,
+		linkSelector:          opts.LinkSelector,
+		imageSelector:         opts.ImageSelector,
+		metricSelector:        opts.MetricSelector,
+		metricNameAttribute:   opts.MetricNameAttribute,
+		metricValueAttribute:  opts.MetricValueAttribute,
+		platformPathContains:  opts.PlatformPathContains,
+		loginPathContains:     opts.LoginPathContains,
+		defaultMaxItems:       opts.DefaultMaxItems,
+		maxAllowedItems:       opts.MaxAllowedItems,
+		uiTimeout:             opts.UITimeout,
+		loginWait:             opts.LoginWait,
+		pollInterval:          opts.PollInterval,
 	}
 }
 
@@ -265,7 +315,7 @@ func newCrawlWorkflow(opts Options) *CrawlWorkflow {
 func (w *CrawlWorkflow) Name() string { return "wechat.videos.crawl" }
 
 // Version returns the workflow version.
-func (w *CrawlWorkflow) Version() string { return "0.3.0" }
+func (w *CrawlWorkflow) Version() string { return "0.4.0" }
 
 // Description explains what the workflow does.
 func (w *CrawlWorkflow) Description() string {
@@ -333,6 +383,10 @@ func (w *CrawlWorkflow) Run(
 		return rpaflow.Result{Status: rpaflow.StatusNeedsHuman, Human: pending}, nil
 	}
 
+	profile, err := w.readProfile(ctx, page)
+	if err != nil {
+		return failed(fmt.Errorf("read video profile: %w", err))
+	}
 	if err := page.Navigate(ctx, w.contentURL); err != nil {
 		return failed(fmt.Errorf("open content list: %w", err))
 	}
@@ -370,6 +424,7 @@ func (w *CrawlWorkflow) Run(
 	output := Output{
 		SourceURL:    page.URL(ctx),
 		CapturedAt:   time.Now().UTC(),
+		Profile:      profile,
 		VisibleCount: visibleCount,
 		Truncated:    truncated,
 		MatchTitle:   strings.TrimSpace(input.MatchTitle),
@@ -391,6 +446,62 @@ func (w *CrawlWorkflow) Run(
 		return failed(fmt.Errorf("encode output: %w", err))
 	}
 	return rpaflow.Result{Status: rpaflow.StatusSucceeded, Output: data}, nil
+}
+
+func (w *CrawlWorkflow) readProfile(ctx context.Context, page *platform.Page) (*Profile, error) {
+	if err := page.Navigate(ctx, w.profileURL); err != nil {
+		return nil, fmt.Errorf("open profile: %w", err)
+	}
+	script := fmt.Sprintf(`(() => {
+		const nameEl = document.querySelector(%q);
+		if (!nameEl) return null;
+		const idEl = document.querySelector(%q);
+		const parseCount = (text) => {
+			const match = String(text || '').replace(/,/g, '').trim().match(/^(\d+(?:\.\d+)?)(万|亿)?\+?$/);
+			if (!match) return null;
+			const value = Number(match[1]) * (match[2] === '亿' ? 100000000 : (match[2] === '万' ? 10000 : 1));
+			return Math.round(value);
+		};
+		const metrics = [...document.querySelectorAll(%q)].map((el) => ({
+			label: (el.previousElementSibling && el.previousElementSibling.textContent || '').trim(),
+			value: (el.textContent || '').trim()
+		}));
+		const findCount = (label) => {
+			const item = metrics.find((metric) => metric.label === label);
+			return item ? parseCount(item.value) : null;
+		};
+		return {
+			name: (nameEl.textContent || '').trim(),
+			finder_id: idEl ? (idEl.textContent || '').trim() : '',
+			video_count: findCount(%q),
+			followers: findCount(%q)
+		};
+	})()`, w.profileNameSelector, w.profileIDSelector, w.profileMetricSelector, w.profileVideoLabel, w.profileFollowersLabel)
+	deadline := time.Now().Add(w.uiTimeout)
+	for {
+		raw, err := page.Eval(ctx, script)
+		if err == nil && raw != nil {
+			encoded, encodeErr := json.Marshal(raw)
+			if encodeErr != nil {
+				return nil, encodeErr
+			}
+			var profile Profile
+			if decodeErr := json.Unmarshal(encoded, &profile); decodeErr != nil {
+				return nil, decodeErr
+			}
+			if profile.Name != "" {
+				return &profile, nil
+			}
+		}
+		if time.Now().After(deadline) {
+			return nil, errors.New("video profile was not found")
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(w.pollInterval):
+		}
+	}
 }
 
 func (w *CrawlWorkflow) isContentReady(ctx context.Context, page *platform.Page) bool {
