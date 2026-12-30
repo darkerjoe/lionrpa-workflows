@@ -32,6 +32,7 @@
     "channel": "web",
     "content_url": "https://channels.weixin.qq.com/platform/post/list",
     "content_list_path": "/micro/content/cgi-bin/mmfinderassistant-bin/post/post_list",
+    "comment_list_path": "/micro/content/cgi-bin/mmfinderassistant-bin/comment/comment_list",
     "profile_url": "https://channels.weixin.qq.com/platform",
     "login_url": "https://channels.weixin.qq.com/login.html",
     "shadow_host": "wujie-app",

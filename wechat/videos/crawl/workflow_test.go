@@ -303,6 +303,23 @@ customElements.define('wujie-app', class extends HTMLElement {
 			}
 		}`)
 	})
+	mux.HandleFunc("/micro/content/cgi-bin/mmfinderassistant-bin/comment/comment_list", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "method", http.StatusMethodNotAllowed)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, `{
+			"errCode": 0,
+			"errMsg": "request successful",
+			"data": {
+				"comment": [{"commentId": "c1", "commentNickname": "测试用户", "commentContent": "测试评论", "commentLikeCount": 0}],
+				"lastBuff": "",
+				"commentCount": 1,
+				"downContinueFlag": 0
+			}
+		}`)
+	})
 	mux.HandleFunc("/login.html", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		fmt.Fprint(w, `<!doctype html><html><body><h1>登录</h1></body></html>`)

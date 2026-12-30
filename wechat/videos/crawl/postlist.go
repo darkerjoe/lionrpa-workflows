@@ -61,6 +61,19 @@ type postMedia struct {
 	ThumbURL string `json:"thumbUrl"`
 }
 
+type commentListResponse struct {
+	ErrCode int             `json:"errCode"`
+	ErrMsg  string          `json:"errMsg"`
+	Data    commentListData `json:"data"`
+}
+
+type commentListData struct {
+	Comments         []map[string]any `json:"comment"`
+	LastBuff         string           `json:"lastBuff"`
+	CommentCount     int              `json:"commentCount"`
+	DownContinueFlag int              `json:"downContinueFlag"`
+}
+
 func (w *CrawlWorkflow) listPublished(
 	ctx context.Context,
 	page *platform.Page,
@@ -69,7 +82,7 @@ func (w *CrawlWorkflow) listPublished(
 	if err := w.waitForPostStore(ctx, page); err != nil {
 		return nil, 0, 0, err
 	}
-	all := make([]Video, 0, maxItems)
+	all := make([]postListItem, 0, maxItems)
 	totalCount := 0
 	currentPage := 1
 	lastBuff := ""
@@ -87,16 +100,30 @@ func (w *CrawlWorkflow) listPublished(
 		if len(resp.Data.List) == 0 {
 			break
 		}
-		for _, item := range resp.Data.List {
-			all = append(all, videoFromPost(item))
-		}
+		all = append(all, resp.Data.List...)
 		if len(all) >= maxItems || !resp.Data.ContinueFlag || len(all) >= totalCount {
 			break
 		}
 		lastBuff = resp.Data.LastBuff
 		currentPage++
 	}
-	return all, len(all), totalCount, nil
+	selected := all
+	if len(selected) > maxItems {
+		selected = selected[:maxItems]
+	}
+	videos := make([]Video, 0, len(selected))
+	for _, item := range selected {
+		video := videoFromPost(item)
+		if item.CommentCount > 0 {
+			comments, err := w.fetchComments(ctx, page, item.ObjectID)
+			if err != nil {
+				return nil, 0, 0, err
+			}
+			video.Comments = comments
+		}
+		videos = append(videos, video)
+	}
+	return videos, len(all), totalCount, nil
 }
 
 func (w *CrawlWorkflow) waitForPostStore(ctx context.Context, page *platform.Page) error {
@@ -189,6 +216,90 @@ func (w *CrawlWorkflow) fetchPostPage(
 	var resp postListResponse
 	if err := json.Unmarshal(encoded, &resp); err != nil {
 		return postListResponse{}, fmt.Errorf("decode video content API result: %w", err)
+	}
+	return resp, nil
+}
+
+func (w *CrawlWorkflow) fetchComments(
+	ctx context.Context,
+	page *platform.Page,
+	exportID string,
+) ([]map[string]any, error) {
+	all := make([]map[string]any, 0)
+	lastBuff := ""
+	for pageNumber := 0; pageNumber < w.maxPages; pageNumber++ {
+		resp, err := w.fetchCommentPage(ctx, page, exportID, lastBuff)
+		if err != nil {
+			return nil, err
+		}
+		if resp.ErrCode != 0 {
+			return nil, fmt.Errorf("video comment API: errCode=%d errMsg=%s", resp.ErrCode, resp.ErrMsg)
+		}
+		all = append(all, resp.Data.Comments...)
+		if resp.Data.DownContinueFlag == 0 || resp.Data.LastBuff == "" {
+			break
+		}
+		lastBuff = resp.Data.LastBuff
+	}
+	return all, nil
+}
+
+func (w *CrawlWorkflow) fetchCommentPage(
+	ctx context.Context,
+	page *platform.Page,
+	exportID string,
+	lastBuff string,
+) (commentListResponse, error) {
+	script := fmt.Sprintf(`(async () => {
+		const store = window._store || {};
+		let aid = '';
+		try {
+			aid = JSON.parse(localStorage.getItem('__ml::aid') || '""') || '';
+		} catch (e) {
+			aid = '';
+		}
+		const device = localStorage.getItem('_finger_print_device_id') || '';
+		const path = %q;
+		const url = path + '?_aid=' + encodeURIComponent(aid) + '&_rid=' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2) + '&_pageUrl=' + encodeURIComponent(location.href);
+		const response = await fetch(url, {
+			method: 'POST',
+			credentials: 'include',
+			headers: {
+				'X-WECHAT-UIN': (store.userStore && store.userStore.fakeUin) || '0000000000',
+				'finger-print-device-id': device,
+				'Content-Type': 'application/json'
+			},
+			body: JSON.stringify({
+				lastBuff: %q,
+				exportId: %q,
+				commentSelection: false,
+				forMcn: false
+			})
+		});
+		const text = await response.text();
+		let data;
+		try {
+			data = JSON.parse(text);
+		} catch (e) {
+			data = {errCode: -1, errMsg: 'invalid json response', data: {}};
+		}
+		if (!response.ok && data.errCode === 0) {
+			data.errCode = response.status;
+			data.errMsg = 'HTTP ' + response.status;
+		}
+		return data;
+	})()`, w.commentListPath, lastBuff, exportID)
+	raw, err := page.Eval(ctx, script)
+	if err != nil {
+		return commentListResponse{}, fmt.Errorf("call video comment API: %w", err)
+	}
+	encoded, err := json.Marshal(raw)
+	if err != nil {
+		return commentListResponse{}, fmt.Errorf("encode video comment API result: %w", err)
+	}
+	var resp commentListResponse
+	if err := json.Unmarshal(encoded, &resp); err != nil {
+		return commentListResponse{}, fmt.Errorf("decode video comment API result: %w", err)
 	}
 	return resp, nil
 }

@@ -70,6 +70,7 @@ type CrawlConfig struct {
 	ChannelName           string              `json:"channel"`
 	ContentURL            string              `json:"content_url"`
 	ContentListPath       string              `json:"content_list_path"`
+	CommentListPath       string              `json:"comment_list_path"`
 	ProfileURL            string              `json:"profile_url"`
 	LoginURL              string              `json:"login_url"`
 	ShadowHost            string              `json:"shadow_host"`
@@ -218,6 +219,7 @@ func Default() File {
 			ChannelName:           crawlDefaults.ChannelName,
 			ContentURL:            crawlDefaults.ContentURL,
 			ContentListPath:       crawlDefaults.ContentListPath,
+			CommentListPath:       crawlDefaults.CommentListPath,
 			ProfileURL:            crawlDefaults.ProfileURL,
 			LoginURL:              crawlDefaults.LoginURL,
 			ShadowHost:            crawlDefaults.ShadowHost,
@@ -440,6 +442,7 @@ func (c File) CrawlOptions() crawl.Options {
 		ChannelName:           c.Crawl.ChannelName,
 		ContentURL:            c.Crawl.ContentURL,
 		ContentListPath:       c.Crawl.ContentListPath,
+		CommentListPath:       c.Crawl.CommentListPath,
 		ProfileURL:            c.Crawl.ProfileURL,
 		LoginURL:              c.Crawl.LoginURL,
 		ShadowHost:            c.Crawl.ShadowHost,

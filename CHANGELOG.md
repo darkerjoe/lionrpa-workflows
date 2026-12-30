@@ -1,5 +1,12 @@
 # 变更记录
 
+## 0.28.0 - 2026-12-31
+
+- `wechat.videos.crawl` 升级为 `0.6.0`：
+  - 有针对评论的内容改用 `comment/comment_list` 接口获取；`post_list` 的 `commentList` 不再作为实际评论来源；
+  - 新增 `comment_list_path` 配置；
+  - 真实账号验证：`芯造新能源` 的第一条视频评论数 1，评论内容 `哈哈，牛/:strong[Worship]`，评论数指标=1，评论数组=1 条。
+
 ## 0.27.0 - 2026-12-31
 
 - `wechat.videos.crawl` 升级为 `0.5.0`：
