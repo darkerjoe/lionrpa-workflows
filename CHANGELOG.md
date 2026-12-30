@@ -1,5 +1,17 @@
 # 变更记录
 
+## 0.21.0 - 2026-12-31
+
+- RPA Account API 新增业务号接口：
+  - `GET /accounts/{id}/business-accounts`：返回业务号列表；
+  - `POST /accounts/{id}/business-accounts/select`：按 `external_account_id` 切换并更新 `Account.ExternalAccountID`；
+  - 仅允许 `store-shop` 账号，登录失效返回 409，浏览器/工作流失败返回 502；
+- Web 通道新增 `persist-cookies` action（web `v0.3.1`）：把当前页面 Cookie 的过期时间延长到配置 TTL，Cookie 值不返回给 workflow；
+- store 所有 workflow 成功后自动持久化登录 Cookie；配置新增 `store.cookie_persist_ttl`，默认 7 天；
+- 修复关闭 Chrome 后 store session cookie 丢失导致下一进程重新登录的问题；
+- 实测：通过 API 读取 39 个业务号，连续切换 `兴兴兴百货` ↔ `哆哆发好物甄选`，均无需重新扫码；浏览器进程关闭后 Cookie 仍保留；
+- 纠正此前判断：会话丢失首先是 session cookie 未持久化，并非已验证平台固定半小时 TTL；平台服务端失效仍需要重新登录。
+
 ## 0.20.0 - 2026-12-31
 
 - 新增 `wechat.store.select_account`：

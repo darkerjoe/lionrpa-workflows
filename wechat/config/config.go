@@ -107,15 +107,16 @@ type LoginConfig struct {
 
 // StoreConfig configures the WeChat Store data workflows.
 type StoreConfig struct {
-	ChannelName    string                    `json:"channel"`
-	ShadowHost     string                    `json:"shadow_host"`
-	UITimeout      coreconfig.Duration       `json:"ui_timeout"`
-	LoginWait      coreconfig.Duration       `json:"login_wait"`
-	PollInterval   coreconfig.Duration       `json:"poll_interval"`
-	Leaders        StoreLeadersConfig        `json:"leaders"`
-	LeaderProducts StoreLeaderProductsConfig `json:"leader_products"`
-	Merchants      StoreMerchantsConfig      `json:"merchants"`
-	Accounts       StoreAccountsConfig       `json:"accounts"`
+	ChannelName      string                    `json:"channel"`
+	ShadowHost       string                    `json:"shadow_host"`
+	UITimeout        coreconfig.Duration       `json:"ui_timeout"`
+	LoginWait        coreconfig.Duration       `json:"login_wait"`
+	PollInterval     coreconfig.Duration       `json:"poll_interval"`
+	CookiePersistTTL coreconfig.Duration       `json:"cookie_persist_ttl"`
+	Leaders          StoreLeadersConfig        `json:"leaders"`
+	LeaderProducts   StoreLeaderProductsConfig `json:"leader_products"`
+	Merchants        StoreMerchantsConfig      `json:"merchants"`
+	Accounts         StoreAccountsConfig       `json:"accounts"`
 }
 
 // StoreLeadersConfig configures wechat.leaders.crawl.
@@ -236,11 +237,12 @@ func Default() File {
 			PollInterval:         coreconfig.Duration(loginDefaults.PollInterval),
 		},
 		Store: StoreConfig{
-			ChannelName:  commonStoreDefaults.ChannelName,
-			ShadowHost:   commonStoreDefaults.ShadowHost,
-			UITimeout:    coreconfig.Duration(commonStoreDefaults.UITimeout),
-			LoginWait:    coreconfig.Duration(commonStoreDefaults.LoginWait),
-			PollInterval: coreconfig.Duration(commonStoreDefaults.PollInterval),
+			ChannelName:      commonStoreDefaults.ChannelName,
+			ShadowHost:       commonStoreDefaults.ShadowHost,
+			UITimeout:        coreconfig.Duration(commonStoreDefaults.UITimeout),
+			LoginWait:        coreconfig.Duration(commonStoreDefaults.LoginWait),
+			PollInterval:     coreconfig.Duration(commonStoreDefaults.PollInterval),
+			CookiePersistTTL: coreconfig.Duration(commonStoreDefaults.CookiePersistTTL),
 			Leaders: StoreLeadersConfig{
 				LoginURL:       leadersDefaults.LoginURL,
 				DataURL:        leadersDefaults.DataURL,
@@ -434,11 +436,12 @@ func (c File) CrawlOptions() crawl.Options {
 // CommonOptions converts the shared store section to workflow options.
 func (c StoreConfig) CommonOptions() store.CommonOptions {
 	return store.CommonOptions{
-		ChannelName:  c.ChannelName,
-		ShadowHost:   c.ShadowHost,
-		UITimeout:    c.UITimeout.Std(),
-		LoginWait:    c.LoginWait.Std(),
-		PollInterval: c.PollInterval.Std(),
+		ChannelName:      c.ChannelName,
+		ShadowHost:       c.ShadowHost,
+		UITimeout:        c.UITimeout.Std(),
+		LoginWait:        c.LoginWait.Std(),
+		PollInterval:     c.PollInterval.Std(),
+		CookiePersistTTL: c.CookiePersistTTL.Std(),
 	}
 }
 

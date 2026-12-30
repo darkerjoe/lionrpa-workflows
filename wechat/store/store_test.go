@@ -170,11 +170,12 @@ func TestStoreWorkflowsWithMockPages(t *testing.T) {
 	}
 
 	common := CommonOptions{
-		ChannelName:  "web",
-		ShadowHost:   "micro-app",
-		UITimeout:    10 * time.Second,
-		LoginWait:    200 * time.Millisecond,
-		PollInterval: 20 * time.Millisecond,
+		ChannelName:      "web",
+		ShadowHost:       "micro-app",
+		UITimeout:        10 * time.Second,
+		LoginWait:        200 * time.Millisecond,
+		PollInterval:     20 * time.Millisecond,
+		CookiePersistTTL: 24 * time.Hour,
 	}
 	leaders, err := NewLeadersWithOptions(LeadersOptions{
 		Common:         common,

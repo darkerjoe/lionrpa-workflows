@@ -17,18 +17,20 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/darkerjoe/lionrpa/channel"
 )
 
 const (
-	actionNavigate  = "navigate"
-	actionEval      = "eval"
-	actionFill      = "fill"
-	actionType      = "type"
-	actionUpload    = "upload"
-	queryURL        = "url"
-	queryScreenshot = "screenshot"
+	actionNavigate       = "navigate"
+	actionEval           = "eval"
+	actionFill           = "fill"
+	actionType           = "type"
+	actionUpload         = "upload"
+	actionPersistCookies = "persist-cookies"
+	queryURL             = "url"
+	queryScreenshot      = "screenshot"
 )
 
 var errNoScreenshot = errors.New("platform: screenshot query returned no evidence")
@@ -88,6 +90,16 @@ func (p *Page) Screenshot(ctx context.Context) ([]byte, error) {
 		return data, nil
 	}
 	return nil, errNoScreenshot
+}
+
+// PersistCookies extends the expiry of cookies for the current page (or urls)
+// without exposing their values to the workflow.
+func (p *Page) PersistCookies(ctx context.Context, urls []string, ttl time.Duration) error {
+	params := map[string]any{"ttl": ttl.String()}
+	if len(urls) > 0 {
+		params["urls"] = urls
+	}
+	return executeAction(ctx, p.session, actionPersistCookies, params)
 }
 
 // Shadow returns a region bound to the given Shadow Root host.

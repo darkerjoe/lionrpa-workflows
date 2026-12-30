@@ -126,6 +126,7 @@ func (w *LeaderProductsWorkflow) Run(ctx context.Context, env rpaflow.Environmen
 	if pending != nil {
 		return rpaflow.Result{Status: rpaflow.StatusNeedsHuman, Human: pending}, nil
 	}
+	defer persistStoreCookies(page, w.options.Common)
 	if err := page.Navigate(ctx, w.options.DataURL); err != nil {
 		return failed(fmt.Errorf("open target-goods: %w", err))
 	}

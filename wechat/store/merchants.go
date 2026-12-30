@@ -128,6 +128,7 @@ func (w *MerchantsWorkflow) Run(ctx context.Context, env rpaflow.Environment, ra
 	if pending != nil {
 		return rpaflow.Result{Status: rpaflow.StatusNeedsHuman, Human: pending}, nil
 	}
+	defer persistStoreCookies(page, w.options.Common)
 
 	fragments := []Fragment{
 		w.captureHome(ctx, page),

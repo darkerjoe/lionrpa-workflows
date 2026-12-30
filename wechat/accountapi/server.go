@@ -259,6 +259,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /accounts/{id}", s.handleGet)
 	mux.HandleFunc("POST /accounts/{id}/login", s.handleStartLogin)
 	mux.HandleFunc("GET /accounts/{id}/login/{session}", s.handleLoginSession)
+	mux.HandleFunc("GET /accounts/{id}/business-accounts", s.handleListBusinessAccounts)
+	mux.HandleFunc("POST /accounts/{id}/business-accounts/select", s.handleSelectBusinessAccount)
 	mux.HandleFunc("POST /tasks", s.handleCreateTask)
 	mux.HandleFunc("GET /tasks", s.handleListTasks)
 	mux.HandleFunc("GET /tasks/{id}", s.handleGetTask)

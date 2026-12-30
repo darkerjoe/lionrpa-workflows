@@ -23,6 +23,8 @@ const (
 	DefaultLoginWait = 2 * time.Minute
 	// DefaultPollInterval is the poll interval for page readiness.
 	DefaultPollInterval = 500 * time.Millisecond
+	// DefaultCookiePersistTTL keeps store login cookies alive across browser runs.
+	DefaultCookiePersistTTL = 7 * 24 * time.Hour
 
 	// DefaultLeadersLoginURL is the alliance-agency login entry.
 	DefaultLeadersLoginURL = "https://store.weixin.qq.com/ec-agency/"
@@ -60,27 +62,30 @@ const (
 // CommonOptions configures the RPA Web channel and login handshake shared by
 // the store data workflows.
 type CommonOptions struct {
-	ChannelName  string
-	ShadowHost   string
-	UITimeout    time.Duration
-	LoginWait    time.Duration
-	PollInterval time.Duration
+	ChannelName      string
+	ShadowHost       string
+	UITimeout        time.Duration
+	LoginWait        time.Duration
+	PollInterval     time.Duration
+	CookiePersistTTL time.Duration
 }
 
 // DefaultCommonOptions returns the common store workflow defaults.
 func DefaultCommonOptions() CommonOptions {
 	return CommonOptions{
-		ChannelName:  DefaultChannelName,
-		ShadowHost:   DefaultShadowHost,
-		UITimeout:    DefaultUITimeout,
-		LoginWait:    DefaultLoginWait,
-		PollInterval: DefaultPollInterval,
+		ChannelName:      DefaultChannelName,
+		ShadowHost:       DefaultShadowHost,
+		UITimeout:        DefaultUITimeout,
+		LoginWait:        DefaultLoginWait,
+		PollInterval:     DefaultPollInterval,
+		CookiePersistTTL: DefaultCookiePersistTTL,
 	}
 }
 
 // Validate rejects empty or non-positive common values.
 func (o CommonOptions) Validate() error {
-	if o.ChannelName == "" || o.ShadowHost == "" || o.UITimeout <= 0 || o.LoginWait <= 0 || o.PollInterval <= 0 {
+	if o.ChannelName == "" || o.ShadowHost == "" || o.UITimeout <= 0 || o.LoginWait <= 0 ||
+		o.PollInterval <= 0 || o.CookiePersistTTL <= 0 {
 		return errInvalidOptions("common store options are incomplete")
 	}
 	return nil

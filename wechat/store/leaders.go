@@ -115,6 +115,7 @@ func (w *LeadersWorkflow) Run(ctx context.Context, env rpaflow.Environment, raw 
 	if pending != nil {
 		return rpaflow.Result{Status: rpaflow.StatusNeedsHuman, Human: pending}, nil
 	}
+	defer persistStoreCookies(page, w.options.Common)
 	if err := page.Navigate(ctx, w.options.DataURL); err != nil {
 		return failed(fmt.Errorf("open data center: %w", err))
 	}

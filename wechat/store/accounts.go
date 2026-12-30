@@ -173,6 +173,7 @@ func (w *AccountsWorkflow) Run(ctx context.Context, env rpaflow.Environment, raw
 	if pending != nil {
 		return rpaflow.Result{Status: rpaflow.StatusNeedsHuman, Human: pending}, nil
 	}
+	defer persistStoreCookies(page, w.options.Common)
 	if err := page.Navigate(ctx, w.options.HomeURL); err != nil {
 		return failed(fmt.Errorf("open store home: %w", err))
 	}

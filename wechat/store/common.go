@@ -150,6 +150,18 @@ func ensureLogin(
 	})
 }
 
+// persistStoreCookies is best-effort: it extends login-cookie expiry before the
+// browser session closes, so the persistent Profile survives the next run even
+// though the platform issues session cookies.
+func persistStoreCookies(page *platform.Page, common CommonOptions) {
+	if page == nil || common.CookiePersistTTL <= 0 {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	_ = page.PersistCookies(ctx, nil, common.CookiePersistTTL)
+}
+
 func waitFor(ctx context.Context, timeout, interval time.Duration, check func() (bool, error)) error {
 	if interval <= 0 {
 		interval = 500 * time.Millisecond

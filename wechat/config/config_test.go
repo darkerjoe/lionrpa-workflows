@@ -108,6 +108,7 @@ func TestLoadRejectsInvalidConfig(t *testing.T) {
 		{"store leader tab", `{"store":{"leaders":{"period_tab_label":""}}}`},
 		{"store product limit", `{"store":{"leader_products":{"default_max_items":500,"max_allowed_items":100}}}`},
 		{"store accounts path", `{"store":{"accounts":{"switch_list_path":""}}}`},
+		{"store cookie ttl", `{"store":{"cookie_persist_ttl":"0s"}}`},
 		{"trailing value", `{} {}`},
 	}
 	for _, tc := range cases {

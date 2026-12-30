@@ -70,6 +70,7 @@
     "ui_timeout": "30s",
     "login_wait": "2m",
     "poll_interval": "500ms",
+    "cookie_persist_ttl": "168h",
     "leaders": {
       "login_url": "https://store.weixin.qq.com/ec-agency/",
       "data_url": "https://store.weixin.qq.com/ec-agency/data/home",

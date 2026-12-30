@@ -230,6 +230,31 @@ customElements.define('wujie-app', class extends HTMLElement {
 	}
 }
 
+func TestAccountAPIBusinessAccountEndpointsValidation(t *testing.T) {
+	_, handler := newTestServer(t, nil)
+	api := httptest.NewServer(handler)
+	defer api.Close()
+	client := api.Client()
+
+	video := doJSON(t, client, http.MethodPost, api.URL+"/accounts", `{"label":"video","product":"videos"}`)
+	videoID, _ := video["id"].(string)
+	if videoID == "" {
+		t.Fatalf("created video = %#v", video)
+	}
+	if status := doJSONStatus(t, client, http.MethodGet, api.URL+"/accounts/"+videoID+"/business-accounts", ""); status != http.StatusConflict {
+		t.Fatalf("non-store business accounts status = %d", status)
+	}
+
+	store := doJSON(t, client, http.MethodPost, api.URL+"/accounts", `{"label":"store","product":"store-shop"}`)
+	storeID, _ := store["id"].(string)
+	if storeID == "" {
+		t.Fatalf("created store = %#v", store)
+	}
+	if status := doJSONStatus(t, client, http.MethodPost, api.URL+"/accounts/"+storeID+"/business-accounts/select", `{}`); status != http.StatusBadRequest {
+		t.Fatalf("select without external_account_id status = %d", status)
+	}
+}
+
 func TestAccountAPIMultiConsumerAuditAndRateLimit(t *testing.T) {
 	_, handler, root := newTestServerWith(t, nil,
 		func(root string, cfg *coreconfig.File) {
