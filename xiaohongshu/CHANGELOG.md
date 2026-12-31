@@ -1,5 +1,10 @@
 # Xiaohongshu Workflows Changelog
 
+## 0.4.2 - 2027-01-01
+
+- 升级到 core `v0.15.0`：canonical 写入按冻结 JSON Schema 校验；
+- 历史成功任务可由 core `lionrpa-dataset-backfill` 回填，XHS 采集任务共享同一回填逻辑。
+
 ## 0.4.1 - 2027-01-01
 
 - 升级到 core `v0.14.0` canonical 数据集层；

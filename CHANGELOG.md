@@ -1,5 +1,11 @@
 # 变更记录
 
+## 0.33.0 - 2027-01-01
+
+- 升级到 core `v0.15.0`：canonical 写入时按冻结 JSON Schema 校验；
+- 使用 `lionrpa-dataset-backfill` 可回填历史成功任务，已真实回填 40 个采集任务、0 失败；
+- worker 自动 ingest 与历史回填共享同一投影/校验/合并逻辑。
+
 ## 0.32.0 - 2027-01-01
 
 - 升级到 core `v0.14.0`，WeChat canonical 采集扩展到：
