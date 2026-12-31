@@ -20,6 +20,7 @@ import (
 
 	"github.com/darkerjoe/lionrpa-workflows/xiaohongshu/notes/comments"
 	"github.com/darkerjoe/lionrpa-workflows/xiaohongshu/notes/crawl"
+	"github.com/darkerjoe/lionrpa-workflows/xiaohongshu/notes/detail"
 	"github.com/darkerjoe/lionrpa-workflows/xiaohongshu/notes/publish"
 	"github.com/darkerjoe/lionrpa-workflows/xiaohongshu/notes/search"
 	coreconfig "github.com/darkerjoe/lionrpa/config"
@@ -31,39 +32,49 @@ type File struct {
 	Publish  PublishConfig  `json:"publish"`
 	Search   SearchConfig   `json:"search"`
 	Comments CommentsConfig `json:"comments"`
+	Detail   DetailConfig   `json:"detail"`
 }
 
 // PublishConfig configures xiaohongshu.notes.publish.
 type PublishConfig struct {
-	ChannelName        string              `json:"channel"`
-	HomeURL            string              `json:"home_url"`
-	PublishURL         string              `json:"publish_url"`
-	ImagePublishURL    string              `json:"image_publish_url"`
-	NotesURL           string              `json:"notes_url"`
-	LoginURL           string              `json:"login_url"`
-	VideoInput         string              `json:"video_input"`
-	ImageInput         string              `json:"image_input"`
-	MaxImages          int                 `json:"max_images"`
-	TitleSelector      string              `json:"title_selector"`
-	BodySelector       string              `json:"body_selector"`
-	PublishButtonText  string              `json:"publish_button_text"`
-	GuideDismissText   string              `json:"guide_dismiss_text"`
-	VisibilityControl  string              `json:"visibility_control_selector"`
-	VisibilityOption   string              `json:"visibility_option_selector"`
-	ScheduleSwitchText string              `json:"schedule_switch_text"`
-	ScheduleInput      string              `json:"schedule_input_selector"`
-	CoverEditSelector  string              `json:"cover_edit_selector"`
-	CoverInput         string              `json:"cover_input_selector"`
-	CoverDoneText      string              `json:"cover_done_text"`
-	NoteCardSelector   string              `json:"note_card_selector"`
-	NoteTitleSelector  string              `json:"note_title_selector"`
-	NoteURLBase        string              `json:"note_url_base"`
-	UITimeout          coreconfig.Duration `json:"ui_timeout"`
-	UploadTimeout      coreconfig.Duration `json:"upload_timeout"`
-	LoginWait          coreconfig.Duration `json:"login_wait"`
-	BackfillTimeout    coreconfig.Duration `json:"backfill_timeout"`
-	PollInterval       coreconfig.Duration `json:"poll_interval"`
-	CookiePersistTTL   coreconfig.Duration `json:"cookie_persist_ttl"`
+	ChannelName           string              `json:"channel"`
+	HomeURL               string              `json:"home_url"`
+	PublishURL            string              `json:"publish_url"`
+	ImagePublishURL       string              `json:"image_publish_url"`
+	NotesURL              string              `json:"notes_url"`
+	LoginURL              string              `json:"login_url"`
+	VideoInput            string              `json:"video_input"`
+	ImageInput            string              `json:"image_input"`
+	MaxImages             int                 `json:"max_images"`
+	TitleSelector         string              `json:"title_selector"`
+	BodySelector          string              `json:"body_selector"`
+	PublishButtonText     string              `json:"publish_button_text"`
+	GuideDismissText      string              `json:"guide_dismiss_text"`
+	VisibilityControl     string              `json:"visibility_control_selector"`
+	VisibilityOption      string              `json:"visibility_option_selector"`
+	VisibilityUserSearch  string              `json:"visibility_user_search_selector"`
+	VisibilityUserModal   string              `json:"visibility_user_modal_selector"`
+	VisibilityUserItem    string              `json:"visibility_user_item_selector"`
+	VisibilityUserConfirm string              `json:"visibility_user_confirm_text"`
+	ScheduleSwitchText    string              `json:"schedule_switch_text"`
+	ScheduleInput         string              `json:"schedule_input_selector"`
+	CoverEditSelector     string              `json:"cover_edit_selector"`
+	CoverInput            string              `json:"cover_input_selector"`
+	CoverDoneText         string              `json:"cover_done_text"`
+	CoverModalSelector    string              `json:"cover_modal_selector"`
+	ImageEditSelector     string              `json:"image_edit_selector"`
+	ImageEditorSelector   string              `json:"image_editor_selector"`
+	CropTabText           string              `json:"crop_tab_text"`
+	CropRatioSelector     string              `json:"crop_ratio_selector"`
+	NoteCardSelector      string              `json:"note_card_selector"`
+	NoteTitleSelector     string              `json:"note_title_selector"`
+	NoteURLBase           string              `json:"note_url_base"`
+	UITimeout             coreconfig.Duration `json:"ui_timeout"`
+	UploadTimeout         coreconfig.Duration `json:"upload_timeout"`
+	LoginWait             coreconfig.Duration `json:"login_wait"`
+	BackfillTimeout       coreconfig.Duration `json:"backfill_timeout"`
+	PollInterval          coreconfig.Duration `json:"poll_interval"`
+	CookiePersistTTL      coreconfig.Duration `json:"cookie_persist_ttl"`
 }
 
 // SearchConfig configures xiaohongshu.notes.search.
@@ -107,13 +118,25 @@ type CommentsConfig struct {
 	LocationSelector    string              `json:"location_selector"`
 	AuthorTagSelector   string              `json:"author_tag_selector"`
 	ShowMoreSelector    string              `json:"show_more_selector"`
+	ScrollContainer     string              `json:"scroll_container_selector"`
 	UITimeout           coreconfig.Duration `json:"ui_timeout"`
 	PollInterval        coreconfig.Duration `json:"poll_interval"`
 	ScrollWait          coreconfig.Duration `json:"scroll_wait"`
 	ShowMoreRounds      int                 `json:"show_more_rounds"`
+	MaxScrolls          int                 `json:"max_scrolls"`
 	CookiePersistTTL    coreconfig.Duration `json:"cookie_persist_ttl"`
 	DefaultMaxComments  int                 `json:"default_max_comments"`
 	MaxAllowedComments  int                 `json:"max_allowed_comments"`
+}
+
+// DetailConfig configures xiaohongshu.notes.detail.
+type DetailConfig struct {
+	ChannelName         string              `json:"channel"`
+	TitleSelector       string              `json:"title_selector"`
+	DescriptionSelector string              `json:"description_selector"`
+	UITimeout           coreconfig.Duration `json:"ui_timeout"`
+	PollInterval        coreconfig.Duration `json:"poll_interval"`
+	CookiePersistTTL    coreconfig.Duration `json:"cookie_persist_ttl"`
 }
 
 // CrawlConfig configures xiaohongshu.notes.crawl.
@@ -149,6 +172,7 @@ func Default() File {
 	p := publish.DefaultOptions()
 	s := search.DefaultOptions()
 	cm := comments.DefaultOptions()
+	dt := detail.DefaultOptions()
 	return File{
 		Crawl: CrawlConfig{
 			ChannelName:         d.ChannelName,
@@ -176,35 +200,44 @@ func Default() File {
 			MaxAllowedItems:     d.MaxAllowedItems,
 		},
 		Publish: PublishConfig{
-			ChannelName:        p.ChannelName,
-			HomeURL:            p.HomeURL,
-			PublishURL:         p.PublishURL,
-			ImagePublishURL:    p.ImagePublishURL,
-			NotesURL:           p.NotesURL,
-			LoginURL:           p.LoginURL,
-			VideoInput:         p.VideoInput,
-			ImageInput:         p.ImageInput,
-			MaxImages:          p.MaxImages,
-			TitleSelector:      p.TitleSelector,
-			BodySelector:       p.BodySelector,
-			PublishButtonText:  p.PublishButtonText,
-			GuideDismissText:   p.GuideDismissText,
-			VisibilityControl:  p.VisibilityControl,
-			VisibilityOption:   p.VisibilityOption,
-			ScheduleSwitchText: p.ScheduleSwitchText,
-			ScheduleInput:      p.ScheduleInput,
-			CoverEditSelector:  p.CoverEditSelector,
-			CoverInput:         p.CoverInput,
-			CoverDoneText:      p.CoverDoneText,
-			NoteCardSelector:   p.NoteCardSelector,
-			NoteTitleSelector:  p.NoteTitleSelector,
-			NoteURLBase:        p.NoteURLBase,
-			UITimeout:          coreconfig.Duration(p.UITimeout),
-			UploadTimeout:      coreconfig.Duration(p.UploadTimeout),
-			LoginWait:          coreconfig.Duration(p.LoginWait),
-			BackfillTimeout:    coreconfig.Duration(p.BackfillTimeout),
-			PollInterval:       coreconfig.Duration(p.PollInterval),
-			CookiePersistTTL:   coreconfig.Duration(p.CookiePersistTTL),
+			ChannelName:           p.ChannelName,
+			HomeURL:               p.HomeURL,
+			PublishURL:            p.PublishURL,
+			ImagePublishURL:       p.ImagePublishURL,
+			NotesURL:              p.NotesURL,
+			LoginURL:              p.LoginURL,
+			VideoInput:            p.VideoInput,
+			ImageInput:            p.ImageInput,
+			MaxImages:             p.MaxImages,
+			TitleSelector:         p.TitleSelector,
+			BodySelector:          p.BodySelector,
+			PublishButtonText:     p.PublishButtonText,
+			GuideDismissText:      p.GuideDismissText,
+			VisibilityControl:     p.VisibilityControl,
+			VisibilityOption:      p.VisibilityOption,
+			VisibilityUserSearch:  p.VisibilityUserSearch,
+			VisibilityUserModal:   p.VisibilityUserModal,
+			VisibilityUserItem:    p.VisibilityUserItem,
+			VisibilityUserConfirm: p.VisibilityUserConfirm,
+			ScheduleSwitchText:    p.ScheduleSwitchText,
+			ScheduleInput:         p.ScheduleInput,
+			CoverEditSelector:     p.CoverEditSelector,
+			CoverInput:            p.CoverInput,
+			CoverDoneText:         p.CoverDoneText,
+			CoverModalSelector:    p.CoverModalSelector,
+			ImageEditSelector:     p.ImageEditSelector,
+			ImageEditorSelector:   p.ImageEditorSelector,
+			CropTabText:           p.CropTabText,
+			CropRatioSelector:     p.CropRatioSelector,
+			NoteCardSelector:      p.NoteCardSelector,
+			NoteTitleSelector:     p.NoteTitleSelector,
+			NoteURLBase:           p.NoteURLBase,
+			UITimeout:             coreconfig.Duration(p.UITimeout),
+			UploadTimeout:         coreconfig.Duration(p.UploadTimeout),
+			LoginWait:             coreconfig.Duration(p.LoginWait),
+			BackfillTimeout:       coreconfig.Duration(p.BackfillTimeout),
+			PollInterval:          coreconfig.Duration(p.PollInterval),
+			CookiePersistTTL:      coreconfig.Duration(p.CookiePersistTTL),
 		},
 		Search: SearchConfig{
 			ChannelName:        s.ChannelName,
@@ -244,13 +277,23 @@ func Default() File {
 			LocationSelector:    cm.LocationSelector,
 			AuthorTagSelector:   cm.AuthorTagSelector,
 			ShowMoreSelector:    cm.ShowMoreSelector,
+			ScrollContainer:     cm.ScrollContainer,
 			UITimeout:           coreconfig.Duration(cm.UITimeout),
 			PollInterval:        coreconfig.Duration(cm.PollInterval),
 			ScrollWait:          coreconfig.Duration(cm.ScrollWait),
 			ShowMoreRounds:      cm.ShowMoreRounds,
+			MaxScrolls:          cm.MaxScrolls,
 			CookiePersistTTL:    coreconfig.Duration(cm.CookiePersistTTL),
 			DefaultMaxComments:  cm.DefaultMaxComments,
 			MaxAllowedComments:  cm.MaxAllowedComments,
+		},
+		Detail: DetailConfig{
+			ChannelName:         dt.ChannelName,
+			TitleSelector:       dt.TitleSelector,
+			DescriptionSelector: dt.DescriptionSelector,
+			UITimeout:           coreconfig.Duration(dt.UITimeout),
+			PollInterval:        coreconfig.Duration(dt.PollInterval),
+			CookiePersistTTL:    coreconfig.Duration(dt.CookiePersistTTL),
 		},
 	}
 }
@@ -304,6 +347,9 @@ func (c File) Validate() error {
 	if _, err := comments.NewWithOptions(c.CommentsOptions()); err != nil {
 		return err
 	}
+	if _, err := detail.NewWithOptions(c.DetailOptions()); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -344,35 +390,44 @@ func (c File) CrawlWorkflow() (*crawl.CrawlWorkflow, error) {
 // PublishOptions converts the publish section to workflow options.
 func (c File) PublishOptions() publish.Options {
 	return publish.Options{
-		ChannelName:        c.Publish.ChannelName,
-		HomeURL:            c.Publish.HomeURL,
-		PublishURL:         c.Publish.PublishURL,
-		ImagePublishURL:    c.Publish.ImagePublishURL,
-		NotesURL:           c.Publish.NotesURL,
-		LoginURL:           c.Publish.LoginURL,
-		VideoInput:         c.Publish.VideoInput,
-		ImageInput:         c.Publish.ImageInput,
-		MaxImages:          c.Publish.MaxImages,
-		TitleSelector:      c.Publish.TitleSelector,
-		BodySelector:       c.Publish.BodySelector,
-		PublishButtonText:  c.Publish.PublishButtonText,
-		GuideDismissText:   c.Publish.GuideDismissText,
-		VisibilityControl:  c.Publish.VisibilityControl,
-		VisibilityOption:   c.Publish.VisibilityOption,
-		ScheduleSwitchText: c.Publish.ScheduleSwitchText,
-		ScheduleInput:      c.Publish.ScheduleInput,
-		CoverEditSelector:  c.Publish.CoverEditSelector,
-		CoverInput:         c.Publish.CoverInput,
-		CoverDoneText:      c.Publish.CoverDoneText,
-		NoteCardSelector:   c.Publish.NoteCardSelector,
-		NoteTitleSelector:  c.Publish.NoteTitleSelector,
-		NoteURLBase:        c.Publish.NoteURLBase,
-		UITimeout:          c.Publish.UITimeout.Std(),
-		UploadTimeout:      c.Publish.UploadTimeout.Std(),
-		LoginWait:          c.Publish.LoginWait.Std(),
-		BackfillTimeout:    c.Publish.BackfillTimeout.Std(),
-		PollInterval:       c.Publish.PollInterval.Std(),
-		CookiePersistTTL:   c.Publish.CookiePersistTTL.Std(),
+		ChannelName:           c.Publish.ChannelName,
+		HomeURL:               c.Publish.HomeURL,
+		PublishURL:            c.Publish.PublishURL,
+		ImagePublishURL:       c.Publish.ImagePublishURL,
+		NotesURL:              c.Publish.NotesURL,
+		LoginURL:              c.Publish.LoginURL,
+		VideoInput:            c.Publish.VideoInput,
+		ImageInput:            c.Publish.ImageInput,
+		MaxImages:             c.Publish.MaxImages,
+		TitleSelector:         c.Publish.TitleSelector,
+		BodySelector:          c.Publish.BodySelector,
+		PublishButtonText:     c.Publish.PublishButtonText,
+		GuideDismissText:      c.Publish.GuideDismissText,
+		VisibilityControl:     c.Publish.VisibilityControl,
+		VisibilityOption:      c.Publish.VisibilityOption,
+		VisibilityUserSearch:  c.Publish.VisibilityUserSearch,
+		VisibilityUserModal:   c.Publish.VisibilityUserModal,
+		VisibilityUserItem:    c.Publish.VisibilityUserItem,
+		VisibilityUserConfirm: c.Publish.VisibilityUserConfirm,
+		ScheduleSwitchText:    c.Publish.ScheduleSwitchText,
+		ScheduleInput:         c.Publish.ScheduleInput,
+		CoverEditSelector:     c.Publish.CoverEditSelector,
+		CoverInput:            c.Publish.CoverInput,
+		CoverDoneText:         c.Publish.CoverDoneText,
+		CoverModalSelector:    c.Publish.CoverModalSelector,
+		ImageEditSelector:     c.Publish.ImageEditSelector,
+		ImageEditorSelector:   c.Publish.ImageEditorSelector,
+		CropTabText:           c.Publish.CropTabText,
+		CropRatioSelector:     c.Publish.CropRatioSelector,
+		NoteCardSelector:      c.Publish.NoteCardSelector,
+		NoteTitleSelector:     c.Publish.NoteTitleSelector,
+		NoteURLBase:           c.Publish.NoteURLBase,
+		UITimeout:             c.Publish.UITimeout.Std(),
+		UploadTimeout:         c.Publish.UploadTimeout.Std(),
+		LoginWait:             c.Publish.LoginWait.Std(),
+		BackfillTimeout:       c.Publish.BackfillTimeout.Std(),
+		PollInterval:          c.Publish.PollInterval.Std(),
+		CookiePersistTTL:      c.Publish.CookiePersistTTL.Std(),
 	}
 }
 
@@ -430,10 +485,12 @@ func (c File) CommentsOptions() comments.Options {
 		LocationSelector:    c.Comments.LocationSelector,
 		AuthorTagSelector:   c.Comments.AuthorTagSelector,
 		ShowMoreSelector:    c.Comments.ShowMoreSelector,
+		ScrollContainer:     c.Comments.ScrollContainer,
 		UITimeout:           c.Comments.UITimeout.Std(),
 		PollInterval:        c.Comments.PollInterval.Std(),
 		ScrollWait:          c.Comments.ScrollWait.Std(),
 		ShowMoreRounds:      c.Comments.ShowMoreRounds,
+		MaxScrolls:          c.Comments.MaxScrolls,
 		CookiePersistTTL:    c.Comments.CookiePersistTTL.Std(),
 		DefaultMaxComments:  c.Comments.DefaultMaxComments,
 		MaxAllowedComments:  c.Comments.MaxAllowedComments,
@@ -443,4 +500,21 @@ func (c File) CommentsOptions() comments.Options {
 // CommentsWorkflow builds the configured public comment workflow.
 func (c File) CommentsWorkflow() (*comments.CommentsWorkflow, error) {
 	return comments.NewWithOptions(c.CommentsOptions())
+}
+
+// DetailOptions converts the detail section to workflow options.
+func (c File) DetailOptions() detail.Options {
+	return detail.Options{
+		ChannelName:         c.Detail.ChannelName,
+		TitleSelector:       c.Detail.TitleSelector,
+		DescriptionSelector: c.Detail.DescriptionSelector,
+		UITimeout:           c.Detail.UITimeout.Std(),
+		PollInterval:        c.Detail.PollInterval.Std(),
+		CookiePersistTTL:    c.Detail.CookiePersistTTL.Std(),
+	}
+}
+
+// DetailWorkflow builds the configured public note detail workflow.
+func (c File) DetailWorkflow() (*detail.DetailWorkflow, error) {
+	return detail.NewWithOptions(c.DetailOptions())
 }

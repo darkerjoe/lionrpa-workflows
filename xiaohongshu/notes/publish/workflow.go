@@ -28,97 +28,124 @@ import (
 )
 
 const (
-	defaultChannelName        = "web"
-	defaultHomeURL            = "https://creator.xiaohongshu.com/new/home"
-	defaultPublishURL         = "https://creator.xiaohongshu.com/publish/publish?from=menu&target=video"
-	defaultImagePublishURL    = "https://creator.xiaohongshu.com/publish/publish?from=menu&target=image"
-	defaultNotesURL           = "https://creator.xiaohongshu.com/new/note-manager"
-	defaultLoginURL           = "https://creator.xiaohongshu.com/login"
-	defaultVideoInput         = "input[type=file]"
-	defaultImageInput         = "input[type=file]"
-	defaultMaxImages          = 18
-	defaultTitleSelector      = `input[placeholder*="填写标题"], [contenteditable="true"][data-placeholder*="标题"]`
-	defaultBodySelector       = `div.tiptap.ProseMirror[contenteditable="true"]`
-	defaultPublishButtonText  = "发布"
-	defaultGuideDismissText   = "我知道了"
-	defaultVisibilityControl  = ".d-select-content"
-	defaultVisibilityOption   = ".custom-option"
-	defaultScheduleSwitchText = "定时发布"
-	defaultScheduleInput      = ".d-datepicker-input-filter input"
-	defaultCoverEditSelector  = ".cover-edit-entry"
-	defaultCoverInput         = `input.upload-input[accept*="image"]`
-	defaultCoverDoneText      = "完成"
-	defaultNoteCardSelector   = ".note-card"
-	defaultNoteTitleSelector  = ".note-card__title"
-	defaultNoteURLBase        = "https://www.xiaohongshu.com/explore/"
-	defaultMaxTitleRunes      = 20
+	defaultChannelName           = "web"
+	defaultHomeURL               = "https://creator.xiaohongshu.com/new/home"
+	defaultPublishURL            = "https://creator.xiaohongshu.com/publish/publish?from=menu&target=video"
+	defaultImagePublishURL       = "https://creator.xiaohongshu.com/publish/publish?from=menu&target=image"
+	defaultNotesURL              = "https://creator.xiaohongshu.com/new/note-manager"
+	defaultLoginURL              = "https://creator.xiaohongshu.com/login"
+	defaultVideoInput            = "input[type=file]"
+	defaultImageInput            = "input[type=file]"
+	defaultMaxImages             = 18
+	defaultTitleSelector         = `input[placeholder*="填写标题"], [contenteditable="true"][data-placeholder*="标题"]`
+	defaultBodySelector          = `div.tiptap.ProseMirror[contenteditable="true"]`
+	defaultPublishButtonText     = "发布"
+	defaultGuideDismissText      = "我知道了"
+	defaultVisibilityControl     = ".d-select-content"
+	defaultVisibilityOption      = ".custom-option"
+	defaultVisibilityUserSearch  = `input[placeholder="搜索用户"]`
+	defaultVisibilityUserModal   = ".select-user-modal"
+	defaultVisibilityUserItem    = ".user-item"
+	defaultVisibilityUserConfirm = "确定"
+	defaultScheduleSwitchText    = "定时发布"
+	defaultScheduleInput         = ".d-datepicker-input-filter input"
+	defaultCoverEditSelector     = ".cover-edit-entry"
+	defaultCoverInput            = `input.upload-input[accept*="image"]`
+	defaultCoverDoneText         = "完成"
+	defaultCoverModalSelector    = ".cover-modal"
+	defaultImageEditSelector     = ".edit-btn"
+	defaultImageEditorSelector   = ".image-mojito-modal"
+	defaultCropTabText           = "裁剪"
+	defaultCropRatioSelector     = ".ratio-option"
+	defaultNoteCardSelector      = ".note-card"
+	defaultNoteTitleSelector     = ".note-card__title"
+	defaultNoteURLBase           = "https://www.xiaohongshu.com/explore/"
+	defaultMaxTitleRunes         = 20
 )
 
 // Options configures Xiaohongshu video/image note publishing.
 type Options struct {
-	ChannelName        string
-	HomeURL            string
-	PublishURL         string
-	ImagePublishURL    string
-	NotesURL           string
-	LoginURL           string
-	VideoInput         string
-	ImageInput         string
-	MaxImages          int
-	TitleSelector      string
-	BodySelector       string
-	PublishButtonText  string
-	GuideDismissText   string
-	VisibilityControl  string
-	VisibilityOption   string
-	ScheduleSwitchText string
-	ScheduleInput      string
-	CoverEditSelector  string
-	CoverInput         string
-	CoverDoneText      string
-	NoteCardSelector   string
-	NoteTitleSelector  string
-	NoteURLBase        string
-	UITimeout          time.Duration
-	UploadTimeout      time.Duration
-	LoginWait          time.Duration
-	BackfillTimeout    time.Duration
-	PollInterval       time.Duration
-	CookiePersistTTL   time.Duration
+	ChannelName           string
+	HomeURL               string
+	PublishURL            string
+	ImagePublishURL       string
+	NotesURL              string
+	LoginURL              string
+	VideoInput            string
+	ImageInput            string
+	MaxImages             int
+	TitleSelector         string
+	BodySelector          string
+	PublishButtonText     string
+	GuideDismissText      string
+	VisibilityControl     string
+	VisibilityOption      string
+	VisibilityUserSearch  string
+	VisibilityUserModal   string
+	VisibilityUserItem    string
+	VisibilityUserConfirm string
+	ScheduleSwitchText    string
+	ScheduleInput         string
+	CoverEditSelector     string
+	CoverInput            string
+	CoverDoneText         string
+	CoverModalSelector    string
+	ImageEditSelector     string
+	ImageEditorSelector   string
+	CropTabText           string
+	CropRatioSelector     string
+	NoteCardSelector      string
+	NoteTitleSelector     string
+	NoteURLBase           string
+	UITimeout             time.Duration
+	UploadTimeout         time.Duration
+	LoginWait             time.Duration
+	BackfillTimeout       time.Duration
+	PollInterval          time.Duration
+	CookiePersistTTL      time.Duration
 }
 
 // DefaultOptions returns current creator-platform defaults.
 func DefaultOptions() Options {
 	return Options{
-		ChannelName:        defaultChannelName,
-		HomeURL:            defaultHomeURL,
-		PublishURL:         defaultPublishURL,
-		ImagePublishURL:    defaultImagePublishURL,
-		NotesURL:           defaultNotesURL,
-		LoginURL:           defaultLoginURL,
-		VideoInput:         defaultVideoInput,
-		ImageInput:         defaultImageInput,
-		MaxImages:          defaultMaxImages,
-		TitleSelector:      defaultTitleSelector,
-		BodySelector:       defaultBodySelector,
-		PublishButtonText:  defaultPublishButtonText,
-		GuideDismissText:   defaultGuideDismissText,
-		VisibilityControl:  defaultVisibilityControl,
-		VisibilityOption:   defaultVisibilityOption,
-		ScheduleSwitchText: defaultScheduleSwitchText,
-		ScheduleInput:      defaultScheduleInput,
-		CoverEditSelector:  defaultCoverEditSelector,
-		CoverInput:         defaultCoverInput,
-		CoverDoneText:      defaultCoverDoneText,
-		NoteCardSelector:   defaultNoteCardSelector,
-		NoteTitleSelector:  defaultNoteTitleSelector,
-		NoteURLBase:        defaultNoteURLBase,
-		UITimeout:          60 * time.Second,
-		UploadTimeout:      5 * time.Minute,
-		LoginWait:          2 * time.Minute,
-		BackfillTimeout:    30 * time.Second,
-		PollInterval:       time.Second,
-		CookiePersistTTL:   168 * time.Hour,
+		ChannelName:           defaultChannelName,
+		HomeURL:               defaultHomeURL,
+		PublishURL:            defaultPublishURL,
+		ImagePublishURL:       defaultImagePublishURL,
+		NotesURL:              defaultNotesURL,
+		LoginURL:              defaultLoginURL,
+		VideoInput:            defaultVideoInput,
+		ImageInput:            defaultImageInput,
+		MaxImages:             defaultMaxImages,
+		TitleSelector:         defaultTitleSelector,
+		BodySelector:          defaultBodySelector,
+		PublishButtonText:     defaultPublishButtonText,
+		GuideDismissText:      defaultGuideDismissText,
+		VisibilityControl:     defaultVisibilityControl,
+		VisibilityOption:      defaultVisibilityOption,
+		VisibilityUserSearch:  defaultVisibilityUserSearch,
+		VisibilityUserModal:   defaultVisibilityUserModal,
+		VisibilityUserItem:    defaultVisibilityUserItem,
+		VisibilityUserConfirm: defaultVisibilityUserConfirm,
+		ScheduleSwitchText:    defaultScheduleSwitchText,
+		ScheduleInput:         defaultScheduleInput,
+		CoverEditSelector:     defaultCoverEditSelector,
+		CoverInput:            defaultCoverInput,
+		CoverDoneText:         defaultCoverDoneText,
+		CoverModalSelector:    defaultCoverModalSelector,
+		ImageEditSelector:     defaultImageEditSelector,
+		ImageEditorSelector:   defaultImageEditorSelector,
+		CropTabText:           defaultCropTabText,
+		CropRatioSelector:     defaultCropRatioSelector,
+		NoteCardSelector:      defaultNoteCardSelector,
+		NoteTitleSelector:     defaultNoteTitleSelector,
+		NoteURLBase:           defaultNoteURLBase,
+		UITimeout:             60 * time.Second,
+		UploadTimeout:         5 * time.Minute,
+		LoginWait:             2 * time.Minute,
+		BackfillTimeout:       30 * time.Second,
+		PollInterval:          time.Second,
+		CookiePersistTTL:      168 * time.Hour,
 	}
 }
 
@@ -169,6 +196,18 @@ func (o Options) withDefaults() Options {
 	if o.VisibilityOption == "" {
 		o.VisibilityOption = d.VisibilityOption
 	}
+	if o.VisibilityUserSearch == "" {
+		o.VisibilityUserSearch = d.VisibilityUserSearch
+	}
+	if o.VisibilityUserModal == "" {
+		o.VisibilityUserModal = d.VisibilityUserModal
+	}
+	if o.VisibilityUserItem == "" {
+		o.VisibilityUserItem = d.VisibilityUserItem
+	}
+	if o.VisibilityUserConfirm == "" {
+		o.VisibilityUserConfirm = d.VisibilityUserConfirm
+	}
 	if o.ScheduleSwitchText == "" {
 		o.ScheduleSwitchText = d.ScheduleSwitchText
 	}
@@ -183,6 +222,21 @@ func (o Options) withDefaults() Options {
 	}
 	if o.CoverDoneText == "" {
 		o.CoverDoneText = d.CoverDoneText
+	}
+	if o.CoverModalSelector == "" {
+		o.CoverModalSelector = d.CoverModalSelector
+	}
+	if o.ImageEditSelector == "" {
+		o.ImageEditSelector = d.ImageEditSelector
+	}
+	if o.ImageEditorSelector == "" {
+		o.ImageEditorSelector = d.ImageEditorSelector
+	}
+	if o.CropTabText == "" {
+		o.CropTabText = d.CropTabText
+	}
+	if o.CropRatioSelector == "" {
+		o.CropRatioSelector = d.CropRatioSelector
 	}
 	if o.NoteCardSelector == "" {
 		o.NoteCardSelector = d.NoteCardSelector
@@ -217,8 +271,11 @@ func (o Options) withDefaults() Options {
 func (o Options) validate() error {
 	if o.ChannelName == "" || o.HomeURL == "" || o.PublishURL == "" || o.ImagePublishURL == "" || o.NotesURL == "" || o.LoginURL == "" ||
 		o.VideoInput == "" || o.ImageInput == "" || o.MaxImages <= 0 || o.TitleSelector == "" || o.BodySelector == "" || o.PublishButtonText == "" ||
-		o.GuideDismissText == "" || o.VisibilityControl == "" || o.VisibilityOption == "" || o.ScheduleSwitchText == "" || o.ScheduleInput == "" ||
-		o.CoverEditSelector == "" || o.CoverInput == "" || o.CoverDoneText == "" ||
+		o.GuideDismissText == "" || o.VisibilityControl == "" || o.VisibilityOption == "" ||
+		o.VisibilityUserSearch == "" || o.VisibilityUserModal == "" || o.VisibilityUserItem == "" || o.VisibilityUserConfirm == "" ||
+		o.ScheduleSwitchText == "" || o.ScheduleInput == "" ||
+		o.CoverEditSelector == "" || o.CoverInput == "" || o.CoverDoneText == "" || o.CoverModalSelector == "" ||
+		o.ImageEditSelector == "" || o.ImageEditorSelector == "" || o.CropTabText == "" || o.CropRatioSelector == "" ||
 		o.NoteCardSelector == "" || o.NoteTitleSelector == "" || o.NoteURLBase == "" {
 		return errors.New("xiaohongshu publish: url and selector options must not be empty")
 	}
@@ -250,7 +307,7 @@ func NewWithOptions(opts Options) (*PublishWorkflow, error) {
 func (w *PublishWorkflow) Name() string { return "xiaohongshu.notes.publish" }
 
 // Version identifies the workflow revision.
-func (w *PublishWorkflow) Version() string { return "0.2.0" }
+func (w *PublishWorkflow) Version() string { return "0.3.0" }
 
 // Description explains the workflow.
 func (w *PublishWorkflow) Description() string {
@@ -344,9 +401,14 @@ func (w *PublishWorkflow) Run(
 	// Topic autocomplete can remain open after a body ending in a hashtag and
 	// swallow the first click on the options panel.
 	_ = page.Press(ctx, w.opts.BodySelector, "Escape")
-	if input.Cover != "" {
-		if err := w.setCover(ctx, page, input.Cover); err != nil {
+	if mediaType == "video" && input.Cover != "" {
+		if err := w.setCover(ctx, page, input.Cover, input.CoverCrop); err != nil {
 			return failed(fmt.Errorf("set cover: %w", err))
+		}
+	}
+	if mediaType == "image" && input.CoverCrop != "" {
+		if err := w.cropImageCover(ctx, page, input.CoverCrop); err != nil {
+			return failed(fmt.Errorf("crop image cover: %w", err))
 		}
 	}
 	if err := w.applyPublishOptions(ctx, page, input); err != nil {
@@ -358,16 +420,18 @@ func (w *PublishWorkflow) Run(
 
 	if input.DryRun {
 		data, err := json.Marshal(Output{
-			Published:     false,
-			DryRun:        true,
-			FinalURL:      page.URL(ctx),
-			Title:         input.Title,
-			MediaType:     mediaType,
-			Topics:        topics,
-			Visibility:    input.Visibility,
-			ScheduledAt:   input.ScheduledAt,
-			Scheduled:     input.ScheduledAt != "",
-			CoverUploaded: input.Cover != "",
+			Published:       false,
+			DryRun:          true,
+			FinalURL:        page.URL(ctx),
+			Title:           input.Title,
+			MediaType:       mediaType,
+			Topics:          topics,
+			Visibility:      input.Visibility,
+			VisibilityUsers: input.VisibilityUsers,
+			ScheduledAt:     input.ScheduledAt,
+			Scheduled:       input.ScheduledAt != "",
+			CoverUploaded:   input.Cover != "",
+			CoverCrop:       input.CoverCrop,
 		})
 		if err != nil {
 			return rpaflow.Result{}, err
@@ -397,9 +461,11 @@ func (w *PublishWorkflow) Run(
 		MediaType:         mediaType,
 		Topics:            topics,
 		Visibility:        input.Visibility,
+		VisibilityUsers:   input.VisibilityUsers,
 		ScheduledAt:       input.ScheduledAt,
 		Scheduled:         input.ScheduledAt != "",
 		CoverUploaded:     input.Cover != "",
+		CoverCrop:         input.CoverCrop,
 		PlatformNoteID:    noteID,
 		NoteURL:           noteURL,
 		BackfillConfirmed: confirmed,
@@ -410,7 +476,7 @@ func (w *PublishWorkflow) Run(
 	return rpaflow.Result{Status: rpaflow.StatusSucceeded, Output: data}, nil
 }
 
-func (w *PublishWorkflow) setCover(ctx context.Context, page *platform.Page, cover string) error {
+func (w *PublishWorkflow) setCover(ctx context.Context, page *platform.Page, cover, crop string) error {
 	if err := w.waitForSelector(ctx, page, w.opts.CoverEditSelector, w.opts.UITimeout); err != nil {
 		return fmt.Errorf("cover edit entry: %w", err)
 	}
@@ -435,6 +501,11 @@ func (w *PublishWorkflow) setCover(ctx context.Context, page *platform.Page, cov
 	case <-ctx.Done():
 		return ctx.Err()
 	case <-time.After(2 * time.Second):
+	}
+	if crop != "" {
+		if err := w.selectCropRatio(ctx, page, w.opts.CoverModalSelector, crop); err != nil {
+			return err
+		}
 	}
 	if err := w.waitForButtonText(ctx, page, w.opts.CoverDoneText, w.opts.UITimeout); err != nil {
 		return err
@@ -474,6 +545,139 @@ func (w *PublishWorkflow) setCover(ctx context.Context, page *platform.Page, cov
 	}
 }
 
+func (w *PublishWorkflow) cropImageCover(ctx context.Context, page *platform.Page, crop string) error {
+	if err := w.waitForSelector(ctx, page, w.opts.ImageEditSelector, w.opts.UITimeout); err != nil {
+		return fmt.Errorf("image edit button: %w", err)
+	}
+	openScript := fmt.Sprintf(`(() => {
+		const visible = (el) => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
+		const button = [...document.querySelectorAll(%q)].find((el) => visible(el) && !el.disabled);
+		if (!button) return false;
+		button.click();
+		return true;
+	})()`, w.opts.ImageEditSelector)
+	if opened, err := page.Eval(ctx, openScript); err != nil {
+		return err
+	} else if ok, _ := opened.(bool); !ok {
+		return errors.New("image edit button was not clickable")
+	}
+	if err := w.waitForSelector(ctx, page, w.opts.ImageEditorSelector, w.opts.UITimeout); err != nil {
+		return fmt.Errorf("image editor: %w", err)
+	}
+	if err := w.selectCropRatio(ctx, page, w.opts.ImageEditorSelector, crop); err != nil {
+		return err
+	}
+	if err := w.waitForButtonText(ctx, page, w.opts.CoverDoneText, w.opts.UITimeout); err != nil {
+		return err
+	}
+	doneScript := fmt.Sprintf(`(() => {
+		const visible = (el) => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
+		const button = [...document.querySelectorAll('button, [role="button"]')]
+			.find((el) => visible(el) && (el.innerText || '').trim() === %q && !el.disabled);
+		if (!button) return false;
+		button.click();
+		return true;
+	})()`, w.opts.CoverDoneText)
+	if clicked, err := page.Eval(ctx, doneScript); err != nil {
+		return err
+	} else if ok, _ := clicked.(bool); !ok {
+		return errors.New("image editor confirmation button was not clickable")
+	}
+	deadline := time.Now().Add(w.opts.UITimeout)
+	for {
+		open, err := page.Eval(ctx, fmt.Sprintf(`!!document.querySelector(%q)`, w.opts.ImageEditorSelector))
+		if err == nil {
+			if stillOpen, ok := open.(bool); ok && !stillOpen {
+				return nil
+			}
+		}
+		if time.Now().After(deadline) {
+			return errors.New("image editor did not close")
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(w.opts.PollInterval):
+		}
+	}
+}
+
+func (w *PublishWorkflow) selectCropRatio(ctx context.Context, page *platform.Page, modalSelector, crop string) error {
+	tabScript := fmt.Sprintf(`(() => {
+		const visible = (el) => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
+		const modal = document.querySelector(%q);
+		if (!modal) return false;
+		const tab = [...modal.querySelectorAll('*')]
+			.find((el) => visible(el) && (el.innerText || '').trim() === %q);
+		if (!tab) return false;
+		tab.click();
+		return true;
+	})()`, modalSelector, w.opts.CropTabText)
+	deadline := time.Now().Add(w.opts.UITimeout)
+	for {
+		clicked, err := page.Eval(ctx, tabScript)
+		if err != nil {
+			return err
+		}
+		if ok, _ := clicked.(bool); ok {
+			break
+		}
+		if time.Now().After(deadline) {
+			return fmt.Errorf("crop tab %q was not clickable", w.opts.CropTabText)
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(w.opts.PollInterval):
+		}
+	}
+	ratioScript := fmt.Sprintf(`(() => {
+		const visible = (el) => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
+		const modal = document.querySelector(%q);
+		if (!modal) return false;
+		return [...modal.querySelectorAll(%q)]
+			.some((el) => visible(el) && (el.innerText || '').trim() === %q);
+	})()`, modalSelector, w.opts.CropRatioSelector, crop)
+	deadline = time.Now().Add(w.opts.UITimeout)
+	for {
+		ready, err := page.Eval(ctx, ratioScript)
+		if err == nil {
+			if found, ok := ready.(bool); ok && found {
+				break
+			}
+		}
+		if time.Now().After(deadline) {
+			return fmt.Errorf("crop ratio %q was not found", crop)
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(w.opts.PollInterval):
+		}
+	}
+	clickScript := fmt.Sprintf(`(() => {
+		const visible = (el) => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
+		const modal = document.querySelector(%q);
+		if (!modal) return false;
+		const ratio = [...modal.querySelectorAll(%q)]
+			.find((el) => visible(el) && (el.innerText || '').trim() === %q);
+		if (!ratio) return false;
+		ratio.click();
+		return true;
+	})()`, modalSelector, w.opts.CropRatioSelector, crop)
+	if clicked, err := page.Eval(ctx, clickScript); err != nil {
+		return err
+	} else if ok, _ := clicked.(bool); !ok {
+		return fmt.Errorf("crop ratio %q was not clickable", crop)
+	}
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-time.After(300 * time.Millisecond):
+	}
+	return nil
+}
+
 func (w *PublishWorkflow) waitForButtonText(ctx context.Context, page *platform.Page, text string, timeout time.Duration) error {
 	script := fmt.Sprintf(`(() => {
 		const visible = (el) => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
@@ -506,7 +710,7 @@ func (w *PublishWorkflow) applyPublishOptions(ctx context.Context, page *platfor
 		return ctx.Err()
 	case <-time.After(750 * time.Millisecond):
 	}
-	if err := w.setVisibility(ctx, page, input.Visibility); err != nil {
+	if err := w.setVisibility(ctx, page, input.Visibility, input.VisibilityUsers); err != nil {
 		return fmt.Errorf("set visibility: %w", err)
 	}
 	if input.ScheduledAt != "" {
@@ -529,12 +733,22 @@ func (w *PublishWorkflow) dismissGuide(ctx context.Context, page *platform.Page)
 	_, _ = page.Eval(ctx, script)
 }
 
-func (w *PublishWorkflow) setVisibility(ctx context.Context, page *platform.Page, visibility string) error {
-	target, ok := visibilityLabels[visibility]
-	if !ok {
-		return fmt.Errorf("unsupported visibility %q", visibility)
+func (w *PublishWorkflow) setVisibility(ctx context.Context, page *platform.Page, visibility string, users []string) error {
+	target, normal := visibilityLabels[visibility]
+	custom := false
+	if !normal {
+		target, custom = customVisibilityLabels[visibility]
+		if !custom {
+			return fmt.Errorf("unsupported visibility %q", visibility)
+		}
 	}
-	labels := []string{visibilityLabels["public"], visibilityLabels["private"], visibilityLabels["mutual"]}
+	labels := []string{
+		visibilityLabels["public"],
+		visibilityLabels["private"],
+		visibilityLabels["mutual"],
+		customVisibilityLabels["include"],
+		customVisibilityLabels["exclude"],
+	}
 	labelsJSON, _ := json.Marshal(labels)
 	script := fmt.Sprintf(`(() => {
 		const labels = %s;
@@ -563,7 +777,7 @@ func (w *PublishWorkflow) setVisibility(ctx context.Context, page *platform.Page
 	if !state.OK {
 		return errors.New(state.Reason)
 	}
-	if state.Already {
+	if state.Already && !custom {
 		return nil
 	}
 	if err := page.Click(ctx, "#lionrpa-visibility-control"); err != nil {
@@ -616,6 +830,11 @@ func (w *PublishWorkflow) setVisibility(ctx context.Context, page *platform.Page
 	if ok, _ := clicked.(bool); !ok {
 		return errors.New("visibility option was not clickable")
 	}
+	if custom {
+		if err := w.selectVisibilityUsers(ctx, page, users); err != nil {
+			return err
+		}
+	}
 	verifyScript := fmt.Sprintf(`(() => {
 		const labels = %s;
 		const visible = (el) => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
@@ -630,6 +849,125 @@ func (w *PublishWorkflow) setVisibility(ctx context.Context, page *platform.Page
 		return fmt.Errorf("visibility did not change to %s", target)
 	}
 	return nil
+}
+
+func (w *PublishWorkflow) selectVisibilityUsers(ctx context.Context, page *platform.Page, users []string) error {
+	if err := w.waitForSelector(ctx, page, w.opts.VisibilityUserSearch, w.opts.UITimeout); err != nil {
+		return fmt.Errorf("visibility user modal: %w", err)
+	}
+	for _, user := range users {
+		if err := w.selectVisibilityUser(ctx, page, user); err != nil {
+			return err
+		}
+	}
+	confirmScript := fmt.Sprintf(`(() => {
+		const visible = (el) => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
+		const modal = document.querySelector(%q);
+		if (!modal) return false;
+		const button = [...modal.querySelectorAll('button, [role="button"]')]
+			.find((el) => visible(el) && (el.innerText || '').trim() === %q && !el.disabled);
+		if (!button) return false;
+		button.click();
+		return true;
+	})()`, w.opts.VisibilityUserModal, w.opts.VisibilityUserConfirm)
+	clicked, err := page.Eval(ctx, confirmScript)
+	if err != nil {
+		return err
+	}
+	if ok, _ := clicked.(bool); !ok {
+		return errors.New("visibility confirm button was not clickable")
+	}
+	deadline := time.Now().Add(w.opts.UITimeout)
+	for {
+		open, err := page.Eval(ctx, fmt.Sprintf(`!!document.querySelector(%q)`, w.opts.VisibilityUserModal))
+		if err == nil {
+			if stillOpen, ok := open.(bool); ok && !stillOpen {
+				return nil
+			}
+		}
+		if time.Now().After(deadline) {
+			return errors.New("visibility user modal did not close")
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(w.opts.PollInterval):
+		}
+	}
+}
+
+func (w *PublishWorkflow) selectVisibilityUser(ctx context.Context, page *platform.Page, name string) error {
+	if err := page.Press(ctx, w.opts.VisibilityUserSearch, "Control+A"); err != nil {
+		return err
+	}
+	if err := page.Type(ctx, w.opts.VisibilityUserSearch, name); err != nil {
+		return fmt.Errorf("type visibility user %q: %w", name, err)
+	}
+	itemScript := fmt.Sprintf(`(() => {
+		const visible = (el) => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
+		const modal = document.querySelector(%q);
+		if (!modal) return false;
+		return [...modal.querySelectorAll('.user-list:not(.selected) ' + %q)].some((el) =>
+			visible(el) && (el.innerText || '').trim() === %q);
+	})()`, w.opts.VisibilityUserModal, w.opts.VisibilityUserItem, name)
+	deadline := time.Now().Add(w.opts.UITimeout)
+	for {
+		ready, err := page.Eval(ctx, itemScript)
+		if err == nil {
+			if found, ok := ready.(bool); ok && found {
+				break
+			}
+		}
+		if time.Now().After(deadline) {
+			return fmt.Errorf("visibility user %q was not found", name)
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(w.opts.PollInterval):
+		}
+	}
+	clickScript := fmt.Sprintf(`(() => {
+		const visible = (el) => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
+		const modal = document.querySelector(%q);
+		if (!modal) return false;
+		const item = [...modal.querySelectorAll('.user-list:not(.selected) ' + %q)].find((el) =>
+			visible(el) && (el.innerText || '').trim() === %q);
+		if (!item) return false;
+		item.click();
+		return true;
+	})()`, w.opts.VisibilityUserModal, w.opts.VisibilityUserItem, name)
+	clicked, err := page.Eval(ctx, clickScript)
+	if err != nil {
+		return err
+	}
+	if ok, _ := clicked.(bool); !ok {
+		return fmt.Errorf("visibility user %q was not clickable", name)
+	}
+	selectedScript := fmt.Sprintf(`(() => {
+		const visible = (el) => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
+		const modal = document.querySelector(%q);
+		if (!modal) return false;
+		return [...modal.querySelectorAll('.user-list.selected ' + %q)].some((el) =>
+			visible(el) && (el.innerText || '').trim() === %q);
+	})()`, w.opts.VisibilityUserModal, w.opts.VisibilityUserItem, name)
+	deadline = time.Now().Add(w.opts.UITimeout)
+	for {
+		selected, err := page.Eval(ctx, selectedScript)
+		if err == nil {
+			if ok, _ := selected.(bool); ok {
+				return nil
+			}
+		}
+		if time.Now().After(deadline) {
+			return fmt.Errorf("visibility user %q was not selected", name)
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(w.opts.PollInterval):
+		}
+	}
 }
 
 func (w *PublishWorkflow) setScheduledAt(ctx context.Context, page *platform.Page, scheduledAt string) error {
@@ -989,6 +1327,59 @@ func prepareInput(input *Input, maxImages int) ([]string, string, error) {
 		}
 		input.Cover = cover
 	}
+	if hasVideo {
+		if input.CoverIndex != 0 || len(input.ImageOrder) > 0 {
+			return nil, "", errors.New("cover_index/image_order is only supported for image notes")
+		}
+		if input.CoverCrop != "" {
+			if input.Cover == "" {
+				return nil, "", errors.New("cover_crop requires a video cover")
+			}
+			crop, err := normalizeCoverCrop(input.CoverCrop, "video")
+			if err != nil {
+				return nil, "", err
+			}
+			input.CoverCrop = crop
+		}
+	}
+	if hasImages {
+		crop, err := normalizeCoverCrop(input.CoverCrop, "image")
+		if err != nil {
+			return nil, "", err
+		}
+		input.CoverCrop = crop
+		if input.CoverIndex < 0 || input.CoverIndex >= len(input.Images) {
+			return nil, "", errors.New("cover_index is out of range")
+		}
+		if len(input.ImageOrder) > 0 {
+			if input.CoverIndex > 0 {
+				return nil, "", errors.New("provide either cover_index or image_order")
+			}
+			if len(input.ImageOrder) != len(input.Images) {
+				return nil, "", errors.New("image_order must contain every image index")
+			}
+			seen := make([]bool, len(input.Images))
+			ordered := make([]string, 0, len(input.Images))
+			for _, index := range input.ImageOrder {
+				if index < 0 || index >= len(input.Images) || seen[index] {
+					return nil, "", errors.New("image_order must be a permutation of image indexes")
+				}
+				seen[index] = true
+				ordered = append(ordered, input.Images[index])
+			}
+			input.Images = ordered
+		} else if input.CoverIndex > 0 {
+			cover := input.Images[input.CoverIndex]
+			ordered := []string{cover}
+			for i, image := range input.Images {
+				if i == input.CoverIndex {
+					continue
+				}
+				ordered = append(ordered, image)
+			}
+			input.Images = ordered
+		}
+	}
 	topics := make([]string, 0, len(input.Topics))
 	seen := make(map[string]bool)
 	for _, topic := range input.Topics {
@@ -1005,6 +1396,27 @@ func prepareInput(input *Input, maxImages int) ([]string, string, error) {
 		return nil, "", err
 	}
 	input.Visibility = visibility
+	users := make([]string, 0, len(input.VisibilityUsers))
+	seenUsers := make(map[string]bool)
+	for _, user := range input.VisibilityUsers {
+		user = strings.TrimSpace(user)
+		if user == "" || seenUsers[user] {
+			continue
+		}
+		seenUsers[user] = true
+		users = append(users, user)
+	}
+	_, custom := customVisibilityLabels[visibility]
+	if custom && len(users) == 0 {
+		return nil, "", errors.New("visibility_users is required for include/exclude visibility")
+	}
+	if custom && len(users) > 200 {
+		return nil, "", errors.New("visibility_users must be at most 200")
+	}
+	if !custom && len(users) > 0 {
+		return nil, "", errors.New("visibility_users is only supported for include/exclude visibility")
+	}
+	input.VisibilityUsers = users
 	scheduledAt, err := normalizeScheduledAt(input.ScheduledAt, time.Now())
 	if err != nil {
 		return nil, "", err
@@ -1023,6 +1435,38 @@ var visibilityLabels = map[string]string{
 	"mutual":  "仅互关好友可见",
 }
 
+var customVisibilityLabels = map[string]string{
+	"include": "只给谁看",
+	"exclude": "不给谁看",
+}
+
+var videoCoverCrops = map[string]bool{"3:4": true, "4:3": true, "1:1": true}
+
+var imageCoverCrops = map[string]bool{
+	"原始": true, "original": true,
+	"1:1": true, "3:4": true, "4:3": true, "9:16": true, "16:9": true,
+}
+
+func normalizeCoverCrop(value, mediaType string) (string, error) {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return "", nil
+	}
+	if mediaType == "video" {
+		if !videoCoverCrops[value] {
+			return "", errors.New("video cover_crop must be one of 3:4, 4:3, 1:1")
+		}
+		return value, nil
+	}
+	if !imageCoverCrops[value] {
+		return "", errors.New("image cover_crop must be one of 原始, 1:1, 3:4, 4:3, 9:16, 16:9")
+	}
+	if value == "original" {
+		return "原始", nil
+	}
+	return value, nil
+}
+
 func normalizeVisibility(value string) (string, error) {
 	value = strings.ToLower(strings.TrimSpace(value))
 	if value == "" {
@@ -1033,7 +1477,12 @@ func normalizeVisibility(value string) (string, error) {
 			return code, nil
 		}
 	}
-	return "", fmt.Errorf("visibility must be one of public, private, mutual")
+	for code, label := range customVisibilityLabels {
+		if value == code || value == label {
+			return code, nil
+		}
+	}
+	return "", fmt.Errorf("visibility must be one of public, private, mutual, include, exclude")
 }
 
 func normalizeScheduledAt(value string, now time.Time) (string, error) {

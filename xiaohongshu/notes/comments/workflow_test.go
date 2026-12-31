@@ -19,7 +19,7 @@ func TestCommentsMetadata(t *testing.T) {
 	if wf.Name() != "xiaohongshu.notes.comments" {
 		t.Fatalf("Name = %q", wf.Name())
 	}
-	if wf.Version() != "0.1.0" {
+	if wf.Version() != "0.2.0" {
 		t.Fatalf("Version = %q", wf.Version())
 	}
 	if !json.Valid(wf.InputSchema()) {

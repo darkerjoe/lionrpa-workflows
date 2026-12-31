@@ -22,7 +22,7 @@ func TestPublishMetadata(t *testing.T) {
 	if wf.Name() != "xiaohongshu.notes.publish" {
 		t.Fatalf("Name = %q", wf.Name())
 	}
-	if wf.Version() != "0.2.0" {
+	if wf.Version() != "0.3.0" {
 		t.Fatalf("Version = %q", wf.Version())
 	}
 	if !json.Valid(wf.InputSchema()) {
@@ -51,6 +51,16 @@ func TestPublishInputValidation(t *testing.T) {
 		{AccountID: "a", Images: []string{image, image}, Title: "标题", DryRun: true},
 		{AccountID: "a", Images: []string{image}, Title: "标题", Cover: image},
 		{AccountID: "a", Video: video, Title: "标题", Cover: filepath.Join(dir, "missing-cover.jpg")},
+		{AccountID: "a", Video: video, Title: "标题", Visibility: "include"},
+		{AccountID: "a", Video: video, Title: "标题", Visibility: "public", VisibilityUsers: []string{"用户"}},
+		{AccountID: "a", Video: video, Title: "标题", Visibility: "exclude", VisibilityUsers: []string{"用户"}, ScheduledAt: "not-a-time"},
+		{AccountID: "a", Video: video, Title: "标题", CoverCrop: "3:4"},
+		{AccountID: "a", Video: video, Title: "标题", Cover: image, CoverCrop: "9:16"},
+		{AccountID: "a", Images: []string{image}, Title: "标题", CoverIndex: 2},
+		{AccountID: "a", Images: []string{image, image}, Title: "标题", ImageOrder: []int{0}},
+		{AccountID: "a", Images: []string{image}, Title: "标题", ImageOrder: []int{0, 0}},
+		{AccountID: "a", Images: []string{image}, Title: "标题", ImageOrder: []int{0}, CoverIndex: 1},
+		{AccountID: "a", Images: []string{image}, Title: "标题", CoverCrop: "2:1"},
 	}
 	for _, input := range cases {
 		if _, _, err := prepareInput(&input, 1); err == nil {
@@ -102,7 +112,10 @@ func TestVisibilityAndScheduleValidation(t *testing.T) {
 			t.Fatalf("normalizeVisibility(%q): %v", value, err)
 		}
 	}
-	if _, err := normalizeVisibility("只给谁看"); err == nil {
+	if got, err := normalizeVisibility("只给谁看"); err != nil || got != "include" {
+		t.Fatalf("normalizeVisibility(只给谁看) = %q, %v", got, err)
+	}
+	if _, err := normalizeVisibility("只给谁看X"); err == nil {
 		t.Fatal("normalizeVisibility accepted unsupported scope")
 	}
 	if got, err := normalizeScheduledAt("2026-12-31 20:00", now); err != nil || got != "2026-12-31 20:00" {
@@ -149,5 +162,60 @@ func TestPublishAcceptsVideoCover(t *testing.T) {
 		t.Fatalf("prepareInput: %v", err)
 	} else if mediaType != "video" || input.Cover != cover {
 		t.Fatalf("mediaType=%q cover=%q", mediaType, input.Cover)
+	}
+}
+
+func TestPublishImageOrderAndCoverCrop(t *testing.T) {
+	dir := t.TempDir()
+	first := filepath.Join(dir, "one.jpg")
+	second := filepath.Join(dir, "two.jpg")
+	if err := os.WriteFile(first, []byte("one"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(second, []byte("two"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	orderInput := Input{
+		AccountID:  "a",
+		Images:     []string{first, second},
+		Title:      "标题",
+		ImageOrder: []int{1, 0},
+		CoverCrop:  "3:4",
+	}
+	if _, mediaType, err := prepareInput(&orderInput, 18); err != nil {
+		t.Fatalf("prepareInput order: %v", err)
+	} else if mediaType != "image" || orderInput.Images[0] != second || orderInput.Images[1] != first {
+		t.Fatalf("order = %#v, %q", orderInput.Images, mediaType)
+	}
+	coverInput := Input{AccountID: "a", Images: []string{first, second}, Title: "标题", CoverIndex: 1}
+	if _, _, err := prepareInput(&coverInput, 18); err != nil {
+		t.Fatalf("prepareInput cover: %v", err)
+	}
+	if coverInput.Images[0] != second {
+		t.Fatalf("cover images = %#v", coverInput.Images)
+	}
+}
+
+func TestPublishCustomVisibility(t *testing.T) {
+	dir := t.TempDir()
+	video := filepath.Join(dir, "video.mp4")
+	if err := os.WriteFile(video, []byte("video"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	input := Input{
+		AccountID:       "a",
+		Video:           video,
+		Title:           "标题",
+		Visibility:      "只给谁看",
+		VisibilityUsers: []string{" 用户A ", "用户A", "用户B"},
+	}
+	if _, _, err := prepareInput(&input, 18); err != nil {
+		t.Fatalf("prepareInput: %v", err)
+	}
+	if input.Visibility != "include" {
+		t.Fatalf("Visibility = %q", input.Visibility)
+	}
+	if len(input.VisibilityUsers) != 2 || input.VisibilityUsers[0] != "用户A" || input.VisibilityUsers[1] != "用户B" {
+		t.Fatalf("VisibilityUsers = %#v", input.VisibilityUsers)
 	}
 }

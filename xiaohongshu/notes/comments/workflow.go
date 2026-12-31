@@ -42,9 +42,11 @@ const (
 	defaultLocationSelector    = ".info .date .location"
 	defaultAuthorTagSelector   = ".author .xhs-tag-author"
 	defaultShowMoreSelector    = ".show-more"
+	defaultScrollContainer     = ".note-container"
 	defaultMaxComments         = 50
 	defaultMaxAllowedComments  = 500
 	defaultShowMoreRounds      = 20
+	defaultMaxScrolls          = 20
 )
 
 // Options configures public Xiaohongshu comment collection.
@@ -64,10 +66,12 @@ type Options struct {
 	LocationSelector    string
 	AuthorTagSelector   string
 	ShowMoreSelector    string
+	ScrollContainer     string
 	UITimeout           time.Duration
 	PollInterval        time.Duration
 	ScrollWait          time.Duration
 	ShowMoreRounds      int
+	MaxScrolls          int
 	CookiePersistTTL    time.Duration
 	DefaultMaxComments  int
 	MaxAllowedComments  int
@@ -91,10 +95,12 @@ func DefaultOptions() Options {
 		LocationSelector:    defaultLocationSelector,
 		AuthorTagSelector:   defaultAuthorTagSelector,
 		ShowMoreSelector:    defaultShowMoreSelector,
+		ScrollContainer:     defaultScrollContainer,
 		UITimeout:           60 * time.Second,
 		PollInterval:        time.Second,
 		ScrollWait:          2 * time.Second,
 		ShowMoreRounds:      defaultShowMoreRounds,
+		MaxScrolls:          defaultMaxScrolls,
 		CookiePersistTTL:    168 * time.Hour,
 		DefaultMaxComments:  defaultMaxComments,
 		MaxAllowedComments:  defaultMaxAllowedComments,
@@ -148,6 +154,12 @@ func (o Options) withDefaults() Options {
 	if o.ShowMoreSelector == "" {
 		o.ShowMoreSelector = d.ShowMoreSelector
 	}
+	if o.ScrollContainer == "" {
+		o.ScrollContainer = d.ScrollContainer
+	}
+	if o.MaxScrolls <= 0 {
+		o.MaxScrolls = d.MaxScrolls
+	}
 	if o.UITimeout <= 0 {
 		o.UITimeout = d.UITimeout
 	}
@@ -177,10 +189,10 @@ func (o Options) validate() error {
 		o.ParentSelector == "" || o.CommentSelector == "" || o.SubCommentSelector == "" ||
 		o.AuthorSelector == "" || o.AuthorIDSelector == "" || o.ContentSelector == "" ||
 		o.LikesSelector == "" || o.DateSelector == "" || o.LocationSelector == "" ||
-		o.AuthorTagSelector == "" || o.ShowMoreSelector == "" {
+		o.AuthorTagSelector == "" || o.ShowMoreSelector == "" || o.ScrollContainer == "" {
 		return errors.New("xiaohongshu comments: selector options must not be empty")
 	}
-	if o.UITimeout <= 0 || o.PollInterval <= 0 || o.ScrollWait <= 0 || o.ShowMoreRounds <= 0 ||
+	if o.UITimeout <= 0 || o.PollInterval <= 0 || o.ScrollWait <= 0 || o.ShowMoreRounds <= 0 || o.MaxScrolls <= 0 ||
 		o.CookiePersistTTL <= 0 || o.DefaultMaxComments <= 0 || o.MaxAllowedComments <= 0 {
 		return errors.New("xiaohongshu comments: timing and limit options must be positive")
 	}
@@ -213,7 +225,7 @@ func NewWithOptions(opts Options) (*CommentsWorkflow, error) {
 func (w *CommentsWorkflow) Name() string { return "xiaohongshu.notes.comments" }
 
 // Version identifies the workflow revision.
-func (w *CommentsWorkflow) Version() string { return "0.1.0" }
+func (w *CommentsWorkflow) Version() string { return "0.2.0" }
 
 // Description explains what the workflow does.
 func (w *CommentsWorkflow) Description() string {
@@ -248,7 +260,8 @@ func (w *CommentsWorkflow) Run(
 	if err := w.prepareInput(&input); err != nil {
 		return failed(err)
 	}
-	operationTimeout := w.opts.UITimeout + w.opts.ScrollWait*time.Duration(w.opts.ShowMoreRounds) + time.Minute
+	operationTimeout := w.opts.UITimeout +
+		w.opts.ScrollWait*time.Duration(w.opts.ShowMoreRounds+w.opts.MaxScrolls*2) + time.Minute
 	ctx, cancel := context.WithTimeout(ctx, operationTimeout)
 	defer cancel()
 	session, err := env.Open(ctx, w.opts.ChannelName, channel.OpenOptions{AccountID: input.AccountID})
@@ -272,8 +285,13 @@ func (w *CommentsWorkflow) Run(
 		}
 		return rpaflow.Result{Status: rpaflow.StatusNeedsHuman, Human: request}, nil
 	}
-	if err := w.expandReplies(ctx, page); err != nil {
-		return failed(err)
+	for round := 0; round < 2; round++ {
+		if err := w.loadComments(ctx, page); err != nil {
+			return failed(err)
+		}
+		if err := w.expandReplies(ctx, page); err != nil {
+			return failed(err)
+		}
 	}
 	rawNote, err := w.readNote(ctx, page)
 	if err != nil {
@@ -350,10 +368,14 @@ func (w *CommentsWorkflow) waitForNote(ctx context.Context, page *platform.Page)
 		const login = !!document.querySelector('.login-container, .login-modal, .login-modal-wrapper') ||
 			location.pathname === '/login';
 		const title = !!document.querySelector(%q);
-		const comments = !!document.querySelector(%q);
+		const root = document.querySelector(%q);
+		const parentCount = document.querySelectorAll(%q).length;
+		const rootText = root ? (root.innerText || '') : '';
+		const zero = /共\s*0\s*条评论/.test(rootText);
 		const text = document.body ? (document.body.innerText || '') : '';
+		const comments = !!root && (parentCount > 0 || zero || /暂无评论|还没有评论/.test(text));
 		return {login, title, comments, empty: /暂无评论|还没有评论/.test(text)};
-	})()`, w.opts.TitleSelector, w.opts.CommentsSelector)
+	})()`, w.opts.TitleSelector, w.opts.CommentsSelector, w.opts.ParentSelector)
 	deadline := time.Now().Add(w.opts.UITimeout)
 	for {
 		raw, err := page.Eval(ctx, script)
@@ -382,6 +404,44 @@ func (w *CommentsWorkflow) waitForNote(ctx context.Context, page *platform.Page)
 		case <-time.After(w.opts.PollInterval):
 		}
 	}
+}
+
+func (w *CommentsWorkflow) loadComments(ctx context.Context, page *platform.Page) error {
+	scrollScript := fmt.Sprintf(`(() => {
+		const scroller = document.querySelector(%q) || document.scrollingElement;
+		if (!scroller) return -1;
+		scroller.scrollTop = scroller.scrollHeight;
+		return document.querySelectorAll(%q).length;
+	})()`, w.opts.ScrollContainer, w.opts.ParentSelector)
+	countScript := fmt.Sprintf(`document.querySelectorAll(%q).length`, w.opts.ParentSelector)
+	previous := -1
+	stable := 0
+	for i := 0; i < w.opts.MaxScrolls; i++ {
+		_, err := page.Eval(ctx, scrollScript)
+		if err != nil {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(w.opts.ScrollWait):
+		}
+		raw, err := page.Eval(ctx, countScript)
+		if err != nil {
+			return err
+		}
+		count, _ := raw.(float64)
+		if int(count) <= previous {
+			stable++
+			if stable >= 2 {
+				return nil
+			}
+			continue
+		}
+		stable = 0
+		previous = int(count)
+	}
+	return nil
 }
 
 func (w *CommentsWorkflow) expandReplies(ctx context.Context, page *platform.Page) error {

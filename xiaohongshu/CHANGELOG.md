@@ -1,5 +1,23 @@
 # Xiaohongshu Workflows Changelog
 
+## 0.3.0 - 2026-12-31
+
+- `xiaohongshu.notes.comments` 升级到 `0.2.0`：
+  - 滚动 `.note-container` 加载全部父评论，再展开回复；
+  - 真实账号验证 47 条评论全部采集，`captured_count=47`、`truncated=false`。
+- 新增 `xiaohongshu.notes.detail`（`0.1.0`）：
+  - 从公开笔记页初始状态读取标题、正文、标签、作者、发布时间、IP 属地、互动指标；
+  - 输出图文全部图片或视频 h264 流地址；
+  - 真实账号验证视频笔记与图文笔记。
+- `xiaohongshu.notes.publish` 升级到 `0.3.0`：
+  - 可见范围新增 `include`（只给谁看）/`exclude`（不给谁看），按昵称搜索并选择用户；
+  - 图文笔记新增 `image_order` 排序、`cover_index` 设封面；
+  - 新增图文/视频封面裁剪比例（`cover_crop`）；
+  - dry-run 验证自定义可见性、图文排序/裁剪和视频封面裁剪；
+  - 补齐配置和测试。
+- 新增 detail 配置段和 worker 注册。
+- 公开搜索卡片、详情、评论可以串联：search -> detail/comments。
+
 ## 0.2.0 - 2026-12-31
 
 - `xiaohongshu.notes.publish` 升级到 `0.2.0`：
@@ -18,7 +36,7 @@
   - 读取公开笔记标题、正文、评论正文、作者、点赞、日期、属地、作者标签；
   - 支持展开 `.show-more` 回复；
   - 输出平台评论数与 captured_count/truncated；
-  - 真实账号验证 47 条评论笔记，读取 28 条并标记 truncated。
+  - 真实账号验证 47 条评论笔记，初次读取 28 条并标记 truncated。
 - 新增 search/comments 配置段、示例配置和 worker 注册。
 
 ## 0.1.0 - 2026-12-31

@@ -35,4 +35,7 @@ func TestLoadExample(t *testing.T) {
 	if _, err := cfg.CommentsWorkflow(); err != nil {
 		t.Fatalf("CommentsWorkflow: %v", err)
 	}
+	if _, err := cfg.DetailWorkflow(); err != nil {
+		t.Fatalf("DetailWorkflow: %v", err)
+	}
 }
