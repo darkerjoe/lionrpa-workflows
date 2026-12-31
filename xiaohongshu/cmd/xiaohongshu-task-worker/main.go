@@ -19,12 +19,14 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"github.com/darkerjoe/liongo-modules/browser"
 	"github.com/darkerjoe/lionrpa-workflows/xiaohongshu/config"
 	"github.com/darkerjoe/lionrpa/account"
 	"github.com/darkerjoe/lionrpa/channel"
 	coreconfig "github.com/darkerjoe/lionrpa/config"
+	coredataset "github.com/darkerjoe/lionrpa/dataset"
 	"github.com/darkerjoe/lionrpa/engine"
 	"github.com/darkerjoe/lionrpa/task"
 	taskworker "github.com/darkerjoe/lionrpa/task/worker"
@@ -75,6 +77,13 @@ func run(rpaConfigPath, xhsConfigPath string, once bool, logger *slog.Logger) er
 		return fmt.Errorf("open task store: %w", err)
 	}
 	defer func() { _ = queue.Close() }()
+	var datasetStore *coredataset.FileStore
+	if rpaCfg.Datasets.StoreRoot != "" {
+		datasetStore, err = coredataset.OpenFileStore(rpaCfg.Datasets.StoreRoot, nil)
+		if err != nil {
+			return fmt.Errorf("open dataset store: %w", err)
+		}
+	}
 	locker, err := account.NewFileLocker(rpaCfg.Account.StoreRoot, account.FileLockerOptions{
 		Lease:     rpaCfg.Account.LockLease.Std(),
 		Heartbeat: rpaCfg.Account.LockHeartbeat.Std(),
@@ -151,6 +160,13 @@ func run(rpaConfigPath, xhsConfigPath string, once bool, logger *slog.Logger) er
 				"max_attempts", item.MaxAttempts,
 				"error", item.Error,
 			)
+			if datasetStore != nil && item.Status == task.StatusSucceeded && len(item.Output) > 0 {
+				ingestCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+				if err := datasetStore.IngestWorkflow(ingestCtx, item.Workflow, item.Input, item.Output); err != nil {
+					logger.Error("dataset ingest failed", "task_id", item.ID, "workflow", item.Workflow, "error", err)
+				}
+				cancel()
+			}
 		},
 	})
 	if err != nil {

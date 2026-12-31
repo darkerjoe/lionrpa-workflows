@@ -1,5 +1,14 @@
 # 变更记录
 
+## 0.31.0 - 2027-01-01
+
+- 升级到 core `v0.13.0`，task worker 支持 canonical 数据集采集：
+  - 采集 workflow 成功后自动投影并写入标准数据集；
+  - 支持 XHS note/comment 和 WeChat video 的跨 workflow 字段合并；
+  - 标准查询 API 由 core `lionrpa-dataset-api` 提供；
+  - RPA runtime 配置新增 `datasets.store_root` 和 `api.dataset_listen`。
+- 当前冻结数据集：`xiaohongshu.note`、`xiaohongshu.comment`、`wechat.video`。
+
 ## 0.30.0 - 2026-12-31
 
 - `wechat.videos.crawl` 升级为 `0.7.0`：

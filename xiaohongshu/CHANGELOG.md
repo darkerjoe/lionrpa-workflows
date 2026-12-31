@@ -1,5 +1,14 @@
 # Xiaohongshu Workflows Changelog
 
+## 0.4.0 - 2027-01-01
+
+- 升级到 core `v0.13.0` canonical 数据集契约。
+- `xiaohongshu-task-worker` 在采集任务成功后自动调用 `FileStore.IngestWorkflow`：
+  - search/detail/crawl -> canonical `xiaohongshu.note`
+  - comments -> canonical `xiaohongshu.note` + `xiaohongshu.comment`
+- 真实验证：search 先写入部分 note，detail 再补齐并合并为 `complete=true`；comments 写入 47 条 canonical 评论。
+- 需要在 RPA runtime 配置中提供 `datasets.store_root`；标准数据集 API 由 core `lionrpa-dataset-api` 提供。
+
 ## 0.3.0 - 2026-12-31
 
 - `xiaohongshu.notes.comments` 升级到 `0.2.0`：
