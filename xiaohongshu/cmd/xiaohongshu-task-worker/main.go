@@ -28,6 +28,7 @@ import (
 	coreconfig "github.com/darkerjoe/lionrpa/config"
 	coredataset "github.com/darkerjoe/lionrpa/dataset"
 	"github.com/darkerjoe/lionrpa/engine"
+	"github.com/darkerjoe/lionrpa/notify"
 	"github.com/darkerjoe/lionrpa/task"
 	taskworker "github.com/darkerjoe/lionrpa/task/worker"
 	"github.com/darkerjoe/lionrpa/web"
@@ -83,6 +84,10 @@ func run(rpaConfigPath, xhsConfigPath string, once bool, logger *slog.Logger) er
 		if err != nil {
 			return fmt.Errorf("open dataset store: %w", err)
 		}
+	}
+	notifier, err := notify.NewFromConfig(rpaCfg.Notifications, logger)
+	if err != nil {
+		return fmt.Errorf("configure notifications: %w", err)
 	}
 	locker, err := account.NewFileLocker(rpaCfg.Account.StoreRoot, account.FileLockerOptions{
 		Lease:     rpaCfg.Account.LockLease.Std(),
@@ -166,6 +171,11 @@ func run(rpaConfigPath, xhsConfigPath string, once bool, logger *slog.Logger) er
 					logger.Error("dataset ingest failed", "task_id", item.ID, "workflow", item.Workflow, "error", err)
 				}
 				cancel()
+			}
+			if notifier != nil && (item.Status == task.StatusFailed || item.Status == task.StatusNeedsHuman) {
+				if err := notifier.Notify(context.Background(), notify.TaskEvent(item)); err != nil {
+					logger.Warn("task notification failed", "task_id", item.ID, "workflow", item.Workflow, "status", item.Status, "error", err)
+				}
 			}
 		},
 	})

@@ -31,6 +31,7 @@ import (
 	"github.com/darkerjoe/lionrpa/channel"
 	coreconfig "github.com/darkerjoe/lionrpa/config"
 	"github.com/darkerjoe/lionrpa/engine"
+	"github.com/darkerjoe/lionrpa/notify"
 	"github.com/darkerjoe/lionrpa/web"
 	rpaflow "github.com/darkerjoe/lionrpa/workflow"
 )
@@ -67,6 +68,10 @@ func run(rpaConfigPath, wechatConfigPath string, once bool, logger *slog.Logger)
 	}
 	if rpaCfg.Keeper.Interval <= 0 {
 		return errors.New("rpa config keeper.interval must be positive")
+	}
+	notifier, err := notify.NewFromConfig(rpaCfg.Notifications, logger)
+	if err != nil {
+		return fmt.Errorf("configure notifications: %w", err)
 	}
 
 	store, err := account.NewFileStore(rpaCfg.Account.StoreRoot)
@@ -167,6 +172,16 @@ func run(rpaConfigPath, wechatConfigPath string, once bool, logger *slog.Logger)
 				"message", alert.Message,
 				"at", alert.At.UTC().Format(time.RFC3339),
 			)
+			if notifier != nil {
+				event := notify.Event{
+					Version: notify.Version, Event: "account.alert", At: alert.At,
+					AccountID: alert.AccountID, Kind: alert.Kind,
+					Failures: alert.Failures, Message: alert.Message,
+				}
+				if err := notifier.Notify(context.Background(), event); err != nil {
+					logger.Warn("account alert notification failed", "account_id", alert.AccountID, "kind", alert.Kind, "error", err)
+				}
+			}
 		},
 	})
 	if err != nil {

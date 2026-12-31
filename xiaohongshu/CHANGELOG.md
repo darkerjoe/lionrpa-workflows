@@ -1,5 +1,10 @@
 # Xiaohongshu Workflows Changelog
 
+## 0.4.3 - 2027-01-01
+
+- 升级到 core `v0.16.0`；
+- XHS task worker 在 `task.failed` / `task.needs_human` 时发送签名 webhook。
+
 ## 0.4.2 - 2027-01-01
 
 - 升级到 core `v0.15.0`：canonical 写入按冻结 JSON Schema 校验；

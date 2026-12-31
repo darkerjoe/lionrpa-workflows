@@ -1,5 +1,12 @@
 # 变更记录
 
+## 0.34.0 - 2027-01-01
+
+- 升级到 core `v0.16.0`；
+- WeChat task worker 在 `task.failed` / `task.needs_human` 时发送签名 webhook；
+- `wechat-account-keeper` 在账号告警时发送 `account.alert` webhook；
+- 通知通过环境变量配置 webhook URL 和 HMAC secret，失败只记录日志，不改变任务状态。
+
 ## 0.33.0 - 2027-01-01
 
 - 升级到 core `v0.15.0`：canonical 写入时按冻结 JSON Schema 校验；
