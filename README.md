@@ -5,7 +5,7 @@ LionRPA 的平台业务 workflow 仓库，独立于 RPA core 和业务消费方�
 > 本仓库只保留最小入口文档和代码。完整架构、API、测试、部署、运维和 ADR 统一放在：
 > `C:\doc-workspace\lionrpa\workflows\`
 >
-> 当前状态：`wechat/videos/publish`（含发布后自动回填）、只读首版 `wechat/videos/crawl`、只读登录检查 `wechat/videos/login`，以及 `wechat.leaders.crawl`、`wechat.leader_products.crawl`、`wechat.merchants.crawl` 已实现，输入使用 `account_id`；三个 store 数据 workflow 已用独立测试账号完成真实页面验证；已提供 JSON workflow 配置加载器、账号巡检 Worker、账号创建/扫码登录 CLI、账号/任务 HTTP API（含异步登录会话、任务优先级/恢复/取消/事件、多 consumer 认证/审计/限流）、任务 Worker/入队 CLI 和账号 Profile 跨进程锁；通过 Windows 与 Linux + Chrome stable 159 的 mock 平台测试。新增小红书 workflow 与 core `v0.13.0` canonical 数据集契约：worker 在采集任务成功后自动投影并合并到 canonical store；标准数据集 API 位于 core `lionrpa-dataset-api`。
+> 当前状态：`wechat/videos/publish`（含发布后自动回填）、只读首版 `wechat/videos/crawl`、只读登录检查 `wechat/videos/login`，以及 `wechat.leaders.crawl`、`wechat.leader_products.crawl`、`wechat.merchants.crawl` 已实现，输入使用 `account_id`；三个 store 数据 workflow 已用独立测试账号完成真实页面验证；已提供 JSON workflow 配置加载器、账号巡检 Worker、账号创建/扫码登录 CLI、账号/任务 HTTP API（含异步登录会话、任务优先级/恢复/取消/事件、多 consumer 认证/审计/限流）、任务 Worker/入队 CLI 和账号 Profile 跨进程锁；通过 Windows 与 Linux + Chrome stable 159 的 mock 平台测试。新增小红书与 WeChat 采集 workflow 的 core `v0.14.0` canonical 数据集契约：worker 在采集任务成功后自动投影并合并到 canonical store；当前覆盖 XHS note/comment、WeChat video/leader/leader_product/merchant；标准数据集 API 位于 core `lionrpa-dataset-api`，支持限流与审计。
 
 ## 模块
 

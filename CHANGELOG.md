@@ -1,5 +1,15 @@
 # 变更记录
 
+## 0.32.0 - 2027-01-01
+
+- 升级到 core `v0.14.0`，WeChat canonical 采集扩展到：
+  - `wechat.leaders.crawl` -> `wechat.leader`
+  - `wechat.leader_products.crawl` -> `wechat.leader_product`
+  - `wechat.merchants.crawl` -> `wechat.merchant`
+- task worker 成功后自动写入新的 canonical 数据集；
+- canonical coverage 保留来源 workflow 的截断元数据，例如团长商品 157/161 会返回 `truncated=true`、`complete=false`；
+- 标准数据集 API 增加按 consumer 限流和 JSONL 审计日志；示例 consumer 改为通用 `example-consumer`。
+
 ## 0.31.0 - 2027-01-01
 
 - 升级到 core `v0.13.0`，task worker 支持 canonical 数据集采集：

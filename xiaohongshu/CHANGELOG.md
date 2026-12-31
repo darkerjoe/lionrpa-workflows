@@ -1,5 +1,10 @@
 # Xiaohongshu Workflows Changelog
 
+## 0.4.1 - 2027-01-01
+
+- 升级到 core `v0.14.0` canonical 数据集层；
+- 继承来源截断 coverage 元数据；标准 API 限流/审计由 core `lionrpa-dataset-api` 提供。
+
 ## 0.4.0 - 2027-01-01
 
 - 升级到 core `v0.13.0` canonical 数据集契约。
