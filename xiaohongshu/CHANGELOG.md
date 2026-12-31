@@ -1,5 +1,10 @@
 # Xiaohongshu Workflows Changelog
 
+## 0.4.5 - 2027-01-01
+
+- 升级到 core `v0.18.0`；
+- 可使用 core `lionrpa-backup` / `lionrpa-restore` 备份恢复 XHS 账号、任务和 canonical 数据。
+
 ## 0.4.4 - 2027-01-01
 
 - 升级到 core `v0.17.0`；
