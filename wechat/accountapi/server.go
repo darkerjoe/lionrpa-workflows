@@ -253,21 +253,46 @@ func (s *Server) Close() error {
 
 // Handler returns an authenticated HTTP handler.
 func (s *Server) Handler() http.Handler {
-	mux := http.NewServeMux()
-	mux.HandleFunc("POST /accounts", s.handleCreate)
-	mux.HandleFunc("GET /accounts", s.handleList)
-	mux.HandleFunc("GET /accounts/{id}", s.handleGet)
-	mux.HandleFunc("POST /accounts/{id}/login", s.handleStartLogin)
-	mux.HandleFunc("GET /accounts/{id}/login/{session}", s.handleLoginSession)
-	mux.HandleFunc("GET /accounts/{id}/business-accounts", s.handleListBusinessAccounts)
-	mux.HandleFunc("POST /accounts/{id}/business-accounts/select", s.handleSelectBusinessAccount)
-	mux.HandleFunc("POST /tasks", s.handleCreateTask)
-	mux.HandleFunc("GET /tasks", s.handleListTasks)
-	mux.HandleFunc("GET /tasks/{id}", s.handleGetTask)
-	mux.HandleFunc("POST /tasks/{id}/cancel", s.handleCancelTask)
-	mux.HandleFunc("POST /tasks/{id}/resume", s.handleResumeTask)
-	mux.HandleFunc("GET /tasks/{id}/events", s.handleTaskEvents)
-	return s.authenticate(s.withAudit(s.rateLimit(mux)))
+	data := http.NewServeMux()
+	data.HandleFunc("POST /accounts", s.handleCreate)
+	data.HandleFunc("GET /accounts", s.handleList)
+	data.HandleFunc("GET /accounts/{id}", s.handleGet)
+	data.HandleFunc("POST /accounts/{id}/login", s.handleStartLogin)
+	data.HandleFunc("GET /accounts/{id}/login/{session}", s.handleLoginSession)
+	data.HandleFunc("GET /accounts/{id}/business-accounts", s.handleListBusinessAccounts)
+	data.HandleFunc("POST /accounts/{id}/business-accounts/select", s.handleSelectBusinessAccount)
+	data.HandleFunc("POST /tasks", s.handleCreateTask)
+	data.HandleFunc("GET /tasks", s.handleListTasks)
+	data.HandleFunc("GET /tasks/{id}", s.handleGetTask)
+	data.HandleFunc("POST /tasks/{id}/cancel", s.handleCancelTask)
+	data.HandleFunc("POST /tasks/{id}/resume", s.handleResumeTask)
+	data.HandleFunc("GET /tasks/{id}/events", s.handleTaskEvents)
+	protected := s.authenticate(s.withAudit(s.rateLimit(data)))
+	root := http.NewServeMux()
+	root.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]any{"status": "ok"})
+	})
+	root.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
+		if err := s.store.Ping(r.Context()); err != nil {
+			s.logger.Warn("account api readiness check failed", "component", "account_store", "error", err)
+			writeJSON(w, http.StatusServiceUnavailable, map[string]any{
+				"status": "not_ready", "error": "account store unavailable",
+			})
+			return
+		}
+		if s.tasks != nil {
+			if err := s.tasks.Ping(r.Context()); err != nil {
+				s.logger.Warn("account api readiness check failed", "component", "task_store", "error", err)
+				writeJSON(w, http.StatusServiceUnavailable, map[string]any{
+					"status": "not_ready", "error": "task store unavailable",
+				})
+				return
+			}
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"status": "ready"})
+	})
+	root.Handle("/", protected)
+	return root
 }
 
 func (s *Server) authenticate(next http.Handler) http.Handler {

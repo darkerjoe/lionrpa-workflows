@@ -30,6 +30,19 @@ import (
 	coretask "github.com/darkerjoe/lionrpa/task"
 )
 
+func TestAccountAPIHealthAndReadiness(t *testing.T) {
+	server, _ := newTestServer(t, nil)
+	handler := server.Handler()
+	for _, path := range []string{"/healthz", "/readyz"} {
+		request := httptest.NewRequest(http.MethodGet, path, nil)
+		recorder := httptest.NewRecorder()
+		handler.ServeHTTP(recorder, request)
+		if recorder.Code != http.StatusOK {
+			t.Fatalf("%s status = %d body=%s", path, recorder.Code, recorder.Body.String())
+		}
+	}
+}
+
 func TestAccountAPICreateListGetAndAuth(t *testing.T) {
 	server, _ := newTestServer(t, nil)
 	handler := server.Handler()

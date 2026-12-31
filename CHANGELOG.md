@@ -1,5 +1,12 @@
 # 变更记录
 
+## 0.35.0 - 2027-01-01
+
+- 升级到 core `v0.17.0`；
+- 账号/任务 API 增加公开 `healthz` / `readyz`；
+- `readyz` 检查账号 store 和 task store 可访问性，失败返回 503；
+- 配合 core `lionrpa-status` 与文件任务/账号 Ping 使用。
+
 ## 0.34.0 - 2027-01-01
 
 - 升级到 core `v0.16.0`；

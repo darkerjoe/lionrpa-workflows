@@ -1,5 +1,10 @@
 # Xiaohongshu Workflows Changelog
 
+## 0.4.4 - 2027-01-01
+
+- 升级到 core `v0.17.0`；
+- 继承 core 运维状态/健康检查能力，XHS 任务 Worker 保持既有 canonical ingest 与 webhook 通知。
+
 ## 0.4.3 - 2027-01-01
 
 - 升级到 core `v0.16.0`；
