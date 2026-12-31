@@ -1,5 +1,26 @@
 # Xiaohongshu Workflows Changelog
 
+## 0.2.0 - 2026-12-31
+
+- `xiaohongshu.notes.publish` 升级到 `0.2.0`：
+  - 支持视频和图文笔记发布；
+  - 支持 `visibility`（public/private/mutual）；
+  - 支持 `scheduled_at`（1 小时至 14 天窗口）；
+  - 支持视频自定义封面上传并确认；
+  - 发布后回填 noteId/公开链接，并输出 media_type、visibility、scheduled、cover_uploaded；
+  - 真实账号验证图文、定时发布、封面发布。
+- 新增 `xiaohongshu.notes.search`（`0.1.0`）：
+  - 关键词公开搜索；
+  - 输出笔记、作者、点赞、时间文案、媒体类型、封面、公开链接和 access_url/xsec_token；
+  - 支持整页滚动和标题去重；
+  - 真实账号验证关键词“电动车电池”。
+- 新增 `xiaohongshu.notes.comments`（`0.1.0`）：
+  - 读取公开笔记标题、正文、评论正文、作者、点赞、日期、属地、作者标签；
+  - 支持展开 `.show-more` 回复；
+  - 输出平台评论数与 captured_count/truncated；
+  - 真实账号验证 47 条评论笔记，读取 28 条并标记 truncated。
+- 新增 search/comments 配置段、示例配置和 worker 注册。
+
 ## 0.1.0 - 2026-12-31
 
 - 新增 `xiaohongshu.notes.crawl`（`0.1.0`）：

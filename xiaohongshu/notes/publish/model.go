@@ -11,13 +11,17 @@ package publish
 
 import "encoding/json"
 
-// Input is the JSON input for Xiaohongshu video-note publishing.
+// Input is the JSON input for Xiaohongshu video/image note publishing.
 type Input struct {
 	AccountID   string   `json:"account_id"`
-	Video       string   `json:"video"`
+	Video       string   `json:"video,omitempty"`
+	Images      []string `json:"images,omitempty"`
+	Cover       string   `json:"cover,omitempty"`
 	Title       string   `json:"title"`
 	Description string   `json:"description,omitempty"`
 	Topics      []string `json:"topics,omitempty"`
+	Visibility  string   `json:"visibility,omitempty"`
+	ScheduledAt string   `json:"scheduled_at,omitempty"`
 	DryRun      bool     `json:"dry_run,omitempty"`
 }
 
@@ -27,22 +31,35 @@ type Output struct {
 	DryRun            bool     `json:"dry_run"`
 	FinalURL          string   `json:"final_url"`
 	Title             string   `json:"title"`
+	MediaType         string   `json:"media_type,omitempty"`
 	Topics            []string `json:"topics,omitempty"`
+	Visibility        string   `json:"visibility,omitempty"`
+	ScheduledAt       string   `json:"scheduled_at,omitempty"`
+	Scheduled         bool     `json:"scheduled"`
 	PlatformNoteID    string   `json:"platform_note_id,omitempty"`
 	NoteURL           string   `json:"note_url,omitempty"`
+	CoverUploaded     bool     `json:"cover_uploaded"`
 	BackfillConfirmed bool     `json:"backfill_confirmed"`
 }
 
 var inputSchema = json.RawMessage(`{
   "type": "object",
   "additionalProperties": false,
-  "required": ["account_id", "video", "title"],
+  "required": ["account_id", "title"],
+  "anyOf": [
+    {"required": ["video"]},
+    {"required": ["images"]}
+  ],
   "properties": {
     "account_id": {"type": "string", "minLength": 1},
     "video": {"type": "string", "minLength": 1},
+    "images": {"type": "array", "items": {"type": "string", "minLength": 1}, "minItems": 1},
+    "cover": {"type": "string", "minLength": 1},
     "title": {"type": "string", "minLength": 1, "maxLength": 20},
     "description": {"type": "string"},
     "topics": {"type": "array", "items": {"type": "string"}},
+    "visibility": {"type": "string", "enum": ["public", "private", "mutual"]},
+    "scheduled_at": {"type": "string"},
     "dry_run": {"type": "boolean"}
   }
 }`)

@@ -27,6 +27,7 @@ const (
 	actionEval           = "eval"
 	actionFill           = "fill"
 	actionType           = "type"
+	actionPress          = "press"
 	actionUpload         = "upload"
 	actionPersistCookies = "persist-cookies"
 	queryURL             = "url"
@@ -114,6 +115,11 @@ func (p *Page) Fill(ctx context.Context, selector, value string) error {
 // Type types text into an element.
 func (p *Page) Type(ctx context.Context, selector, text string) error {
 	return executeAction(ctx, p.session, actionType, map[string]any{"selector": selector, "text": text})
+}
+
+// Press presses a key combination on an element.
+func (p *Page) Press(ctx context.Context, selector, key string) error {
+	return executeAction(ctx, p.session, actionPress, map[string]any{"selector": selector, "key": key})
 }
 
 // Upload selects files for an input.

@@ -18,37 +18,102 @@ import (
 	"io"
 	"os"
 
+	"github.com/darkerjoe/lionrpa-workflows/xiaohongshu/notes/comments"
 	"github.com/darkerjoe/lionrpa-workflows/xiaohongshu/notes/crawl"
 	"github.com/darkerjoe/lionrpa-workflows/xiaohongshu/notes/publish"
+	"github.com/darkerjoe/lionrpa-workflows/xiaohongshu/notes/search"
 	coreconfig "github.com/darkerjoe/lionrpa/config"
 )
 
 // File is the Xiaohongshu workflow configuration.
 type File struct {
-	Crawl   CrawlConfig   `json:"crawl"`
-	Publish PublishConfig `json:"publish"`
+	Crawl    CrawlConfig    `json:"crawl"`
+	Publish  PublishConfig  `json:"publish"`
+	Search   SearchConfig   `json:"search"`
+	Comments CommentsConfig `json:"comments"`
 }
 
 // PublishConfig configures xiaohongshu.notes.publish.
 type PublishConfig struct {
-	ChannelName       string              `json:"channel"`
-	HomeURL           string              `json:"home_url"`
-	PublishURL        string              `json:"publish_url"`
-	NotesURL          string              `json:"notes_url"`
-	LoginURL          string              `json:"login_url"`
-	VideoInput        string              `json:"video_input"`
-	TitleSelector     string              `json:"title_selector"`
-	BodySelector      string              `json:"body_selector"`
-	PublishButtonText string              `json:"publish_button_text"`
-	NoteCardSelector  string              `json:"note_card_selector"`
-	NoteTitleSelector string              `json:"note_title_selector"`
-	NoteURLBase       string              `json:"note_url_base"`
-	UITimeout         coreconfig.Duration `json:"ui_timeout"`
-	UploadTimeout     coreconfig.Duration `json:"upload_timeout"`
-	LoginWait         coreconfig.Duration `json:"login_wait"`
-	BackfillTimeout   coreconfig.Duration `json:"backfill_timeout"`
-	PollInterval      coreconfig.Duration `json:"poll_interval"`
-	CookiePersistTTL  coreconfig.Duration `json:"cookie_persist_ttl"`
+	ChannelName        string              `json:"channel"`
+	HomeURL            string              `json:"home_url"`
+	PublishURL         string              `json:"publish_url"`
+	ImagePublishURL    string              `json:"image_publish_url"`
+	NotesURL           string              `json:"notes_url"`
+	LoginURL           string              `json:"login_url"`
+	VideoInput         string              `json:"video_input"`
+	ImageInput         string              `json:"image_input"`
+	MaxImages          int                 `json:"max_images"`
+	TitleSelector      string              `json:"title_selector"`
+	BodySelector       string              `json:"body_selector"`
+	PublishButtonText  string              `json:"publish_button_text"`
+	GuideDismissText   string              `json:"guide_dismiss_text"`
+	VisibilityControl  string              `json:"visibility_control_selector"`
+	VisibilityOption   string              `json:"visibility_option_selector"`
+	ScheduleSwitchText string              `json:"schedule_switch_text"`
+	ScheduleInput      string              `json:"schedule_input_selector"`
+	CoverEditSelector  string              `json:"cover_edit_selector"`
+	CoverInput         string              `json:"cover_input_selector"`
+	CoverDoneText      string              `json:"cover_done_text"`
+	NoteCardSelector   string              `json:"note_card_selector"`
+	NoteTitleSelector  string              `json:"note_title_selector"`
+	NoteURLBase        string              `json:"note_url_base"`
+	UITimeout          coreconfig.Duration `json:"ui_timeout"`
+	UploadTimeout      coreconfig.Duration `json:"upload_timeout"`
+	LoginWait          coreconfig.Duration `json:"login_wait"`
+	BackfillTimeout    coreconfig.Duration `json:"backfill_timeout"`
+	PollInterval       coreconfig.Duration `json:"poll_interval"`
+	CookiePersistTTL   coreconfig.Duration `json:"cookie_persist_ttl"`
+}
+
+// SearchConfig configures xiaohongshu.notes.search.
+type SearchConfig struct {
+	ChannelName        string              `json:"channel"`
+	SearchURL          string              `json:"search_url"`
+	CardSelector       string              `json:"card_selector"`
+	TitleSelector      string              `json:"title_selector"`
+	AuthorNameSelector string              `json:"author_name_selector"`
+	AuthorLinkSelector string              `json:"author_link_selector"`
+	TimeSelector       string              `json:"time_selector"`
+	LikeSelector       string              `json:"like_selector"`
+	CoverSelector      string              `json:"cover_selector"`
+	LinkSelector       string              `json:"link_selector"`
+	VideoMarker        string              `json:"video_marker_selector"`
+	NoteURLBase        string              `json:"note_url_base"`
+	AuthorURLBase      string              `json:"author_url_base"`
+	UITimeout          coreconfig.Duration `json:"ui_timeout"`
+	PollInterval       coreconfig.Duration `json:"poll_interval"`
+	ScrollWait         coreconfig.Duration `json:"scroll_wait"`
+	MaxScrolls         int                 `json:"max_scrolls"`
+	CookiePersistTTL   coreconfig.Duration `json:"cookie_persist_ttl"`
+	DefaultMaxItems    int                 `json:"default_max_items"`
+	MaxAllowedItems    int                 `json:"max_allowed_items"`
+}
+
+// CommentsConfig configures xiaohongshu.notes.comments.
+type CommentsConfig struct {
+	ChannelName         string              `json:"channel"`
+	TitleSelector       string              `json:"title_selector"`
+	DescriptionSelector string              `json:"description_selector"`
+	CommentsSelector    string              `json:"comments_selector"`
+	ParentSelector      string              `json:"parent_selector"`
+	CommentSelector     string              `json:"comment_selector"`
+	SubCommentSelector  string              `json:"sub_comment_selector"`
+	AuthorSelector      string              `json:"author_selector"`
+	AuthorIDSelector    string              `json:"author_id_selector"`
+	ContentSelector     string              `json:"content_selector"`
+	LikesSelector       string              `json:"likes_selector"`
+	DateSelector        string              `json:"date_selector"`
+	LocationSelector    string              `json:"location_selector"`
+	AuthorTagSelector   string              `json:"author_tag_selector"`
+	ShowMoreSelector    string              `json:"show_more_selector"`
+	UITimeout           coreconfig.Duration `json:"ui_timeout"`
+	PollInterval        coreconfig.Duration `json:"poll_interval"`
+	ScrollWait          coreconfig.Duration `json:"scroll_wait"`
+	ShowMoreRounds      int                 `json:"show_more_rounds"`
+	CookiePersistTTL    coreconfig.Duration `json:"cookie_persist_ttl"`
+	DefaultMaxComments  int                 `json:"default_max_comments"`
+	MaxAllowedComments  int                 `json:"max_allowed_comments"`
 }
 
 // CrawlConfig configures xiaohongshu.notes.crawl.
@@ -82,6 +147,8 @@ type CrawlConfig struct {
 func Default() File {
 	d := crawl.DefaultOptions()
 	p := publish.DefaultOptions()
+	s := search.DefaultOptions()
+	cm := comments.DefaultOptions()
 	return File{
 		Crawl: CrawlConfig{
 			ChannelName:         d.ChannelName,
@@ -109,24 +176,81 @@ func Default() File {
 			MaxAllowedItems:     d.MaxAllowedItems,
 		},
 		Publish: PublishConfig{
-			ChannelName:       p.ChannelName,
-			HomeURL:           p.HomeURL,
-			PublishURL:        p.PublishURL,
-			NotesURL:          p.NotesURL,
-			LoginURL:          p.LoginURL,
-			VideoInput:        p.VideoInput,
-			TitleSelector:     p.TitleSelector,
-			BodySelector:      p.BodySelector,
-			PublishButtonText: p.PublishButtonText,
-			NoteCardSelector:  p.NoteCardSelector,
-			NoteTitleSelector: p.NoteTitleSelector,
-			NoteURLBase:       p.NoteURLBase,
-			UITimeout:         coreconfig.Duration(p.UITimeout),
-			UploadTimeout:     coreconfig.Duration(p.UploadTimeout),
-			LoginWait:         coreconfig.Duration(p.LoginWait),
-			BackfillTimeout:   coreconfig.Duration(p.BackfillTimeout),
-			PollInterval:      coreconfig.Duration(p.PollInterval),
-			CookiePersistTTL:  coreconfig.Duration(p.CookiePersistTTL),
+			ChannelName:        p.ChannelName,
+			HomeURL:            p.HomeURL,
+			PublishURL:         p.PublishURL,
+			ImagePublishURL:    p.ImagePublishURL,
+			NotesURL:           p.NotesURL,
+			LoginURL:           p.LoginURL,
+			VideoInput:         p.VideoInput,
+			ImageInput:         p.ImageInput,
+			MaxImages:          p.MaxImages,
+			TitleSelector:      p.TitleSelector,
+			BodySelector:       p.BodySelector,
+			PublishButtonText:  p.PublishButtonText,
+			GuideDismissText:   p.GuideDismissText,
+			VisibilityControl:  p.VisibilityControl,
+			VisibilityOption:   p.VisibilityOption,
+			ScheduleSwitchText: p.ScheduleSwitchText,
+			ScheduleInput:      p.ScheduleInput,
+			CoverEditSelector:  p.CoverEditSelector,
+			CoverInput:         p.CoverInput,
+			CoverDoneText:      p.CoverDoneText,
+			NoteCardSelector:   p.NoteCardSelector,
+			NoteTitleSelector:  p.NoteTitleSelector,
+			NoteURLBase:        p.NoteURLBase,
+			UITimeout:          coreconfig.Duration(p.UITimeout),
+			UploadTimeout:      coreconfig.Duration(p.UploadTimeout),
+			LoginWait:          coreconfig.Duration(p.LoginWait),
+			BackfillTimeout:    coreconfig.Duration(p.BackfillTimeout),
+			PollInterval:       coreconfig.Duration(p.PollInterval),
+			CookiePersistTTL:   coreconfig.Duration(p.CookiePersistTTL),
+		},
+		Search: SearchConfig{
+			ChannelName:        s.ChannelName,
+			SearchURL:          s.SearchURL,
+			CardSelector:       s.CardSelector,
+			TitleSelector:      s.TitleSelector,
+			AuthorNameSelector: s.AuthorNameSelector,
+			AuthorLinkSelector: s.AuthorLinkSelector,
+			TimeSelector:       s.TimeSelector,
+			LikeSelector:       s.LikeSelector,
+			CoverSelector:      s.CoverSelector,
+			LinkSelector:       s.LinkSelector,
+			VideoMarker:        s.VideoMarker,
+			NoteURLBase:        s.NoteURLBase,
+			AuthorURLBase:      s.AuthorURLBase,
+			UITimeout:          coreconfig.Duration(s.UITimeout),
+			PollInterval:       coreconfig.Duration(s.PollInterval),
+			ScrollWait:         coreconfig.Duration(s.ScrollWait),
+			MaxScrolls:         s.MaxScrolls,
+			CookiePersistTTL:   coreconfig.Duration(s.CookiePersistTTL),
+			DefaultMaxItems:    s.DefaultMaxItems,
+			MaxAllowedItems:    s.MaxAllowedItems,
+		},
+		Comments: CommentsConfig{
+			ChannelName:         cm.ChannelName,
+			TitleSelector:       cm.TitleSelector,
+			DescriptionSelector: cm.DescriptionSelector,
+			CommentsSelector:    cm.CommentsSelector,
+			ParentSelector:      cm.ParentSelector,
+			CommentSelector:     cm.CommentSelector,
+			SubCommentSelector:  cm.SubCommentSelector,
+			AuthorSelector:      cm.AuthorSelector,
+			AuthorIDSelector:    cm.AuthorIDSelector,
+			ContentSelector:     cm.ContentSelector,
+			LikesSelector:       cm.LikesSelector,
+			DateSelector:        cm.DateSelector,
+			LocationSelector:    cm.LocationSelector,
+			AuthorTagSelector:   cm.AuthorTagSelector,
+			ShowMoreSelector:    cm.ShowMoreSelector,
+			UITimeout:           coreconfig.Duration(cm.UITimeout),
+			PollInterval:        coreconfig.Duration(cm.PollInterval),
+			ScrollWait:          coreconfig.Duration(cm.ScrollWait),
+			ShowMoreRounds:      cm.ShowMoreRounds,
+			CookiePersistTTL:    coreconfig.Duration(cm.CookiePersistTTL),
+			DefaultMaxComments:  cm.DefaultMaxComments,
+			MaxAllowedComments:  cm.MaxAllowedComments,
 		},
 	}
 }
@@ -174,6 +298,12 @@ func (c File) Validate() error {
 	if _, err := publish.NewWithOptions(c.PublishOptions()); err != nil {
 		return err
 	}
+	if _, err := search.NewWithOptions(c.SearchOptions()); err != nil {
+		return err
+	}
+	if _, err := comments.NewWithOptions(c.CommentsOptions()); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -214,28 +344,103 @@ func (c File) CrawlWorkflow() (*crawl.CrawlWorkflow, error) {
 // PublishOptions converts the publish section to workflow options.
 func (c File) PublishOptions() publish.Options {
 	return publish.Options{
-		ChannelName:       c.Publish.ChannelName,
-		HomeURL:           c.Publish.HomeURL,
-		PublishURL:        c.Publish.PublishURL,
-		NotesURL:          c.Publish.NotesURL,
-		LoginURL:          c.Publish.LoginURL,
-		VideoInput:        c.Publish.VideoInput,
-		TitleSelector:     c.Publish.TitleSelector,
-		BodySelector:      c.Publish.BodySelector,
-		PublishButtonText: c.Publish.PublishButtonText,
-		NoteCardSelector:  c.Publish.NoteCardSelector,
-		NoteTitleSelector: c.Publish.NoteTitleSelector,
-		NoteURLBase:       c.Publish.NoteURLBase,
-		UITimeout:         c.Publish.UITimeout.Std(),
-		UploadTimeout:     c.Publish.UploadTimeout.Std(),
-		LoginWait:         c.Publish.LoginWait.Std(),
-		BackfillTimeout:   c.Publish.BackfillTimeout.Std(),
-		PollInterval:      c.Publish.PollInterval.Std(),
-		CookiePersistTTL:  c.Publish.CookiePersistTTL.Std(),
+		ChannelName:        c.Publish.ChannelName,
+		HomeURL:            c.Publish.HomeURL,
+		PublishURL:         c.Publish.PublishURL,
+		ImagePublishURL:    c.Publish.ImagePublishURL,
+		NotesURL:           c.Publish.NotesURL,
+		LoginURL:           c.Publish.LoginURL,
+		VideoInput:         c.Publish.VideoInput,
+		ImageInput:         c.Publish.ImageInput,
+		MaxImages:          c.Publish.MaxImages,
+		TitleSelector:      c.Publish.TitleSelector,
+		BodySelector:       c.Publish.BodySelector,
+		PublishButtonText:  c.Publish.PublishButtonText,
+		GuideDismissText:   c.Publish.GuideDismissText,
+		VisibilityControl:  c.Publish.VisibilityControl,
+		VisibilityOption:   c.Publish.VisibilityOption,
+		ScheduleSwitchText: c.Publish.ScheduleSwitchText,
+		ScheduleInput:      c.Publish.ScheduleInput,
+		CoverEditSelector:  c.Publish.CoverEditSelector,
+		CoverInput:         c.Publish.CoverInput,
+		CoverDoneText:      c.Publish.CoverDoneText,
+		NoteCardSelector:   c.Publish.NoteCardSelector,
+		NoteTitleSelector:  c.Publish.NoteTitleSelector,
+		NoteURLBase:        c.Publish.NoteURLBase,
+		UITimeout:          c.Publish.UITimeout.Std(),
+		UploadTimeout:      c.Publish.UploadTimeout.Std(),
+		LoginWait:          c.Publish.LoginWait.Std(),
+		BackfillTimeout:    c.Publish.BackfillTimeout.Std(),
+		PollInterval:       c.Publish.PollInterval.Std(),
+		CookiePersistTTL:   c.Publish.CookiePersistTTL.Std(),
 	}
 }
 
 // PublishWorkflow builds the configured publish workflow.
 func (c File) PublishWorkflow() (*publish.PublishWorkflow, error) {
 	return publish.NewWithOptions(c.PublishOptions())
+}
+
+// SearchOptions converts the search section to workflow options.
+func (c File) SearchOptions() search.Options {
+	return search.Options{
+		ChannelName:        c.Search.ChannelName,
+		SearchURL:          c.Search.SearchURL,
+		CardSelector:       c.Search.CardSelector,
+		TitleSelector:      c.Search.TitleSelector,
+		AuthorNameSelector: c.Search.AuthorNameSelector,
+		AuthorLinkSelector: c.Search.AuthorLinkSelector,
+		TimeSelector:       c.Search.TimeSelector,
+		LikeSelector:       c.Search.LikeSelector,
+		CoverSelector:      c.Search.CoverSelector,
+		LinkSelector:       c.Search.LinkSelector,
+		VideoMarker:        c.Search.VideoMarker,
+		NoteURLBase:        c.Search.NoteURLBase,
+		AuthorURLBase:      c.Search.AuthorURLBase,
+		UITimeout:          c.Search.UITimeout.Std(),
+		PollInterval:       c.Search.PollInterval.Std(),
+		ScrollWait:         c.Search.ScrollWait.Std(),
+		MaxScrolls:         c.Search.MaxScrolls,
+		CookiePersistTTL:   c.Search.CookiePersistTTL.Std(),
+		DefaultMaxItems:    c.Search.DefaultMaxItems,
+		MaxAllowedItems:    c.Search.MaxAllowedItems,
+	}
+}
+
+// SearchWorkflow builds the configured public search workflow.
+func (c File) SearchWorkflow() (*search.SearchWorkflow, error) {
+	return search.NewWithOptions(c.SearchOptions())
+}
+
+// CommentsOptions converts the comments section to workflow options.
+func (c File) CommentsOptions() comments.Options {
+	return comments.Options{
+		ChannelName:         c.Comments.ChannelName,
+		TitleSelector:       c.Comments.TitleSelector,
+		DescriptionSelector: c.Comments.DescriptionSelector,
+		CommentsSelector:    c.Comments.CommentsSelector,
+		ParentSelector:      c.Comments.ParentSelector,
+		CommentSelector:     c.Comments.CommentSelector,
+		SubCommentSelector:  c.Comments.SubCommentSelector,
+		AuthorSelector:      c.Comments.AuthorSelector,
+		AuthorIDSelector:    c.Comments.AuthorIDSelector,
+		ContentSelector:     c.Comments.ContentSelector,
+		LikesSelector:       c.Comments.LikesSelector,
+		DateSelector:        c.Comments.DateSelector,
+		LocationSelector:    c.Comments.LocationSelector,
+		AuthorTagSelector:   c.Comments.AuthorTagSelector,
+		ShowMoreSelector:    c.Comments.ShowMoreSelector,
+		UITimeout:           c.Comments.UITimeout.Std(),
+		PollInterval:        c.Comments.PollInterval.Std(),
+		ScrollWait:          c.Comments.ScrollWait.Std(),
+		ShowMoreRounds:      c.Comments.ShowMoreRounds,
+		CookiePersistTTL:    c.Comments.CookiePersistTTL.Std(),
+		DefaultMaxComments:  c.Comments.DefaultMaxComments,
+		MaxAllowedComments:  c.Comments.MaxAllowedComments,
+	}
+}
+
+// CommentsWorkflow builds the configured public comment workflow.
+func (c File) CommentsWorkflow() (*comments.CommentsWorkflow, error) {
+	return comments.NewWithOptions(c.CommentsOptions())
 }

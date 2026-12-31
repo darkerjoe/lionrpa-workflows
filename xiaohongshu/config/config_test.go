@@ -29,4 +29,10 @@ func TestLoadExample(t *testing.T) {
 	if _, err := cfg.PublishWorkflow(); err != nil {
 		t.Fatalf("PublishWorkflow: %v", err)
 	}
+	if _, err := cfg.SearchWorkflow(); err != nil {
+		t.Fatalf("SearchWorkflow: %v", err)
+	}
+	if _, err := cfg.CommentsWorkflow(); err != nil {
+		t.Fatalf("CommentsWorkflow: %v", err)
+	}
 }

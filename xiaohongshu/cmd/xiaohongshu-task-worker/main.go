@@ -116,9 +116,17 @@ func run(rpaConfigPath, xhsConfigPath string, once bool, logger *slog.Logger) er
 	if err != nil {
 		return err
 	}
+	searchWorkflow, err := wfCfg.SearchWorkflow()
+	if err != nil {
+		return err
+	}
+	commentsWorkflow, err := wfCfg.CommentsWorkflow()
+	if err != nil {
+		return err
+	}
 	eng, err := engine.New(engine.Options{
 		Channels:  []channel.Channel{webChannel},
-		Workflows: []rpaflow.Workflow{crawlWorkflow, publishWorkflow},
+		Workflows: []rpaflow.Workflow{crawlWorkflow, publishWorkflow, searchWorkflow, commentsWorkflow},
 	})
 	if err != nil {
 		return err
