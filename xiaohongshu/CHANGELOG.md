@@ -1,5 +1,10 @@
 # Xiaohongshu Workflows Changelog
 
+## 0.4.6 - 2027-01-01
+
+- 升级到 core `v0.19.0`；
+- 可使用 core `deploy/` 的生产部署模板和构建脚本。
+
 ## 0.4.5 - 2027-01-01
 
 - 升级到 core `v0.18.0`；
