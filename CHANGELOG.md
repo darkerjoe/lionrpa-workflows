@@ -1,5 +1,11 @@
 # 变更记录
 
+## 0.40.0 - 2027-01-01
+
+- 升级到 core `v0.21.0`；
+- WeChat 视频采集任务现在会把嵌套评论和回复纳入 canonical `wechat.comment` 数据集；
+- 真实历史任务回填写入 1 条评论，失败 0。
+
 ## 0.39.0 - 2027-01-01
 
 - 补齐 WeChat account API 的 trusted-proxy 客户端 IP 和 `token_envs` 轮换实现；

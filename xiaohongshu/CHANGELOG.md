@@ -1,5 +1,10 @@
 # Xiaohongshu Workflows Changelog
 
+## 0.4.8 - 2027-01-01
+
+- 升级到 core `v0.21.0`；
+- 不修改 XHS workflow，仅同步 core 数据集契约依赖。
+
 ## 0.4.7 - 2027-01-01
 
 - 升级到 core `v0.20.0`；
