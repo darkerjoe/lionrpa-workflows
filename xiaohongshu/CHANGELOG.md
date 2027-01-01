@@ -1,5 +1,14 @@
 # Xiaohongshu Workflows Changelog
 
+## 0.6.0 - 2027-01-02
+
+- 升级到 core `v0.22.0`；
+- `xiaohongshu.notes.publish` 升级到 workflow `0.5.0`；
+- 视频/图文封面新增 `cover_ai`（一键 AI 生成，必须显式 `accept_ai_cover_terms=true`）和 `cover_template`（平台模板分类 + index）；
+- 视频 AI 封面支持 3 个候选和 `cover_ai_index`；图文 AI 封面支持多候选 `cover_ai_index`；
+- 模板支持视频 `.cover-modal` 和图文 `.image-mojito-modal`；
+- 真实 dry-run：视频模板/视频 AI/图文模板/图文 AI 均 succeeded。
+
 ## 0.5.0 - 2027-01-02
 
 - `xiaohongshu.notes.publish` 升级到 workflow `0.4.0`；

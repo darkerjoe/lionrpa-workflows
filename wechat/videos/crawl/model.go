@@ -23,16 +23,17 @@ type Input struct {
 
 // Video is one normalized video item from the content-management list.
 type Video struct {
-	PlatformID  string            `json:"platform_id,omitempty"`
-	Title       string            `json:"title"`
-	ShortTitle  string            `json:"short_title,omitempty"`
-	Description string            `json:"description,omitempty"`
-	Status      string            `json:"status,omitempty"`
-	PublishedAt string            `json:"published_at,omitempty"`
-	URL         string            `json:"url,omitempty"`
-	CoverURL    string            `json:"cover_url,omitempty"`
-	Metrics     map[string]string `json:"metrics,omitempty"`
-	Comments    []map[string]any  `json:"comments"`
+	PlatformID        string            `json:"platform_id,omitempty"`
+	Title             string            `json:"title"`
+	ShortTitle        string            `json:"short_title,omitempty"`
+	Description       string            `json:"description,omitempty"`
+	Status            string            `json:"status,omitempty"`
+	PublishedAt       string            `json:"published_at,omitempty"`
+	URL               string            `json:"url,omitempty"`
+	CoverURL          string            `json:"cover_url,omitempty"`
+	Metrics           map[string]string `json:"metrics,omitempty"`
+	Comments          []map[string]any  `json:"comments"`
+	CommentsTruncated bool              `json:"comments_truncated"`
 }
 
 // Profile is the public profile header of the logged-in 视频号.

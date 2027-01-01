@@ -308,7 +308,7 @@ func NewWithOptions(opts Options) (*PublishWorkflow, error) {
 func (w *PublishWorkflow) Name() string { return "xiaohongshu.notes.publish" }
 
 // Version identifies the workflow revision.
-func (w *PublishWorkflow) Version() string { return "0.4.0" }
+func (w *PublishWorkflow) Version() string { return "0.5.0" }
 
 // Description explains the workflow.
 func (w *PublishWorkflow) Description() string {
@@ -402,14 +402,36 @@ func (w *PublishWorkflow) Run(
 	// Topic autocomplete can remain open after a body ending in a hashtag and
 	// swallow the first click on the options panel.
 	_ = page.Press(ctx, w.opts.BodySelector, "Escape")
-	if mediaType == "video" && input.Cover != "" {
-		if err := w.setCover(ctx, page, input.Cover, input.CoverCrop); err != nil {
-			return failed(fmt.Errorf("set cover: %w", err))
+	if mediaType == "video" {
+		switch {
+		case input.Cover != "":
+			if err := w.setCover(ctx, page, input.Cover, input.CoverCrop); err != nil {
+				return failed(fmt.Errorf("set cover: %w", err))
+			}
+		case input.CoverAI:
+			if err := w.setAICover(ctx, page, input.CoverAIIndex); err != nil {
+				return failed(fmt.Errorf("set AI cover: %w", err))
+			}
+		case input.CoverTemplate != "":
+			if err := w.setCoverTemplate(ctx, page, "video", input.CoverTemplate, input.CoverTemplateIndex); err != nil {
+				return failed(fmt.Errorf("set cover template: %w", err))
+			}
 		}
 	}
-	if mediaType == "image" && input.CoverCrop != "" {
-		if err := w.cropImageCover(ctx, page, input.CoverCrop); err != nil {
-			return failed(fmt.Errorf("crop image cover: %w", err))
+	if mediaType == "image" {
+		switch {
+		case input.CoverAI:
+			if err := w.setImageAICover(ctx, page, input.CoverAIIndex); err != nil {
+				return failed(fmt.Errorf("set image AI cover: %w", err))
+			}
+		case input.CoverTemplate != "":
+			if err := w.setCoverTemplate(ctx, page, "image", input.CoverTemplate, input.CoverTemplateIndex); err != nil {
+				return failed(fmt.Errorf("set image cover template: %w", err))
+			}
+		case input.CoverCrop != "":
+			if err := w.cropImageCover(ctx, page, input.CoverCrop); err != nil {
+				return failed(fmt.Errorf("crop image cover: %w", err))
+			}
 		}
 	}
 	if err := w.applyPublishOptions(ctx, page, input); err != nil {
@@ -421,19 +443,23 @@ func (w *PublishWorkflow) Run(
 
 	if input.DryRun {
 		data, err := json.Marshal(Output{
-			Published:         false,
-			DryRun:            true,
-			FinalURL:          page.URL(ctx),
-			Title:             input.Title,
-			MediaType:         mediaType,
-			Topics:            topics,
-			Visibility:        input.Visibility,
-			VisibilityUsers:   input.VisibilityUsers,
-			VisibilityUserIDs: input.VisibilityUserIDs,
-			ScheduledAt:       input.ScheduledAt,
-			Scheduled:         input.ScheduledAt != "",
-			CoverUploaded:     input.Cover != "",
-			CoverCrop:         input.CoverCrop,
+			Published:          false,
+			DryRun:             true,
+			FinalURL:           page.URL(ctx),
+			Title:              input.Title,
+			MediaType:          mediaType,
+			Topics:             topics,
+			Visibility:         input.Visibility,
+			VisibilityUsers:    input.VisibilityUsers,
+			VisibilityUserIDs:  input.VisibilityUserIDs,
+			ScheduledAt:        input.ScheduledAt,
+			Scheduled:          input.ScheduledAt != "",
+			CoverUploaded:      input.Cover != "",
+			CoverCrop:          input.CoverCrop,
+			CoverAI:            input.CoverAI,
+			CoverAIIndex:       input.CoverAIIndex,
+			CoverTemplate:      input.CoverTemplate,
+			CoverTemplateIndex: input.CoverTemplateIndex,
 		})
 		if err != nil {
 			return rpaflow.Result{}, err
@@ -457,21 +483,25 @@ func (w *PublishWorkflow) Run(
 	}
 	noteID, noteURL, confirmed := w.backfill(ctx, page, input.Title)
 	data, err := json.Marshal(Output{
-		Published:         true,
-		FinalURL:          page.URL(ctx),
-		Title:             input.Title,
-		MediaType:         mediaType,
-		Topics:            topics,
-		Visibility:        input.Visibility,
-		VisibilityUsers:   input.VisibilityUsers,
-		VisibilityUserIDs: input.VisibilityUserIDs,
-		ScheduledAt:       input.ScheduledAt,
-		Scheduled:         input.ScheduledAt != "",
-		CoverUploaded:     input.Cover != "",
-		CoverCrop:         input.CoverCrop,
-		PlatformNoteID:    noteID,
-		NoteURL:           noteURL,
-		BackfillConfirmed: confirmed,
+		Published:          true,
+		FinalURL:           page.URL(ctx),
+		Title:              input.Title,
+		MediaType:          mediaType,
+		Topics:             topics,
+		Visibility:         input.Visibility,
+		VisibilityUsers:    input.VisibilityUsers,
+		VisibilityUserIDs:  input.VisibilityUserIDs,
+		ScheduledAt:        input.ScheduledAt,
+		Scheduled:          input.ScheduledAt != "",
+		CoverUploaded:      input.Cover != "",
+		CoverCrop:          input.CoverCrop,
+		CoverAI:            input.CoverAI,
+		CoverAIIndex:       input.CoverAIIndex,
+		CoverTemplate:      input.CoverTemplate,
+		CoverTemplateIndex: input.CoverTemplateIndex,
+		PlatformNoteID:     noteID,
+		NoteURL:            noteURL,
+		BackfillConfirmed:  confirmed,
 	})
 	if err != nil {
 		return rpaflow.Result{}, err
@@ -539,6 +569,450 @@ func (w *PublishWorkflow) setCover(ctx context.Context, page *platform.Page, cov
 		}
 		if time.Now().After(deadline) {
 			return errors.New("cover editor did not close")
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(w.opts.PollInterval):
+		}
+	}
+}
+
+const (
+	defaultAICoverGenerateSelector  = ".ai-cover-generate-button"
+	defaultAICoverCandidateSelector = ".ai-cover-candidate-preview"
+	defaultAICoverAgreementSelector = ".ai-cover-agreement-modal"
+	defaultAICoverCheckboxSelector  = ".ai-cover-agreement-checkbox"
+	defaultAICoverConfirmSelector   = ".ai-cover-agreement-confirm"
+	defaultAICoverApplyText         = "设为主封面"
+	defaultAICoverAppliedText       = "已设为主封面"
+	defaultCoverTemplateTabText     = "模版"
+	defaultCoverTemplateMaterials   = ".cover-modal .materials-area .material"
+)
+
+func (w *PublishWorkflow) openCoverEditor(ctx context.Context, page *platform.Page) error {
+	if err := w.waitForSelector(ctx, page, w.opts.CoverEditSelector, w.opts.UITimeout); err != nil {
+		return fmt.Errorf("cover edit entry: %w", err)
+	}
+	script := fmt.Sprintf(`(() => {
+		const el = document.querySelector(%q);
+		if (!el) return false;
+		el.click();
+		return true;
+	})()`, w.opts.CoverEditSelector)
+	opened, err := page.Eval(ctx, script)
+	if err != nil {
+		return err
+	}
+	if ok, _ := opened.(bool); !ok {
+		return errors.New("cover edit entry not found")
+	}
+	if err := w.waitForSelector(ctx, page, w.opts.CoverModalSelector, w.opts.UITimeout); err != nil {
+		return fmt.Errorf("cover editor: %w", err)
+	}
+	return nil
+}
+
+func (w *PublishWorkflow) openImageCoverEditor(ctx context.Context, page *platform.Page) error {
+	if err := w.waitForSelector(ctx, page, w.opts.ImageEditSelector, w.opts.UITimeout); err != nil {
+		return fmt.Errorf("image edit button: %w", err)
+	}
+	script := fmt.Sprintf(`(() => {
+		const visible = (el) => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
+		const button = [...document.querySelectorAll(%q)].find(visible);
+		if (!button) return false;
+		button.click();
+		return true;
+	})()`, w.opts.ImageEditSelector)
+	opened, err := page.Eval(ctx, script)
+	if err != nil {
+		return err
+	}
+	if ok, _ := opened.(bool); !ok {
+		return errors.New("image edit button not found")
+	}
+	if err := w.waitForSelector(ctx, page, w.opts.ImageEditorSelector, w.opts.UITimeout); err != nil {
+		return fmt.Errorf("image editor: %w", err)
+	}
+	return nil
+}
+
+func (w *PublishWorkflow) completeCoverEditor(ctx context.Context, page *platform.Page, modalSelector string) error {
+	if err := w.waitForButtonText(ctx, page, w.opts.CoverDoneText, w.opts.UITimeout); err != nil {
+		return err
+	}
+	doneScript := fmt.Sprintf(`(() => {
+		const visible = (el) => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
+		const button = [...document.querySelectorAll('button, [role="button"]')]
+			.find((el) => visible(el) && (el.innerText || '').trim() === %q && !el.disabled);
+		if (!button) return false;
+		button.click();
+		return true;
+	})()`, w.opts.CoverDoneText)
+	clicked, err := page.Eval(ctx, doneScript)
+	if err != nil {
+		return err
+	}
+	if ok, _ := clicked.(bool); !ok {
+		return errors.New("cover confirmation button was not clickable")
+	}
+	deadline := time.Now().Add(w.opts.UITimeout)
+	for {
+		open, err := page.Eval(ctx, fmt.Sprintf(`(() => {
+			const modal = document.querySelector(%q);
+			return !!modal && !!(modal.offsetWidth || modal.offsetHeight || modal.getClientRects().length);
+		})()`, modalSelector))
+		if err == nil {
+			if stillOpen, ok := open.(bool); ok && !stillOpen {
+				return nil
+			}
+		}
+		if time.Now().After(deadline) {
+			return errors.New("cover editor did not close")
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(w.opts.PollInterval):
+		}
+	}
+}
+
+func (w *PublishWorkflow) setCoverTemplate(ctx context.Context, page *platform.Page, mediaType, template string, index int) error {
+	template = strings.TrimSpace(template)
+	if template == "" {
+		return errors.New("cover_template is empty")
+	}
+	modalSelector := w.opts.CoverModalSelector
+	if mediaType == "image" {
+		modalSelector = w.opts.ImageEditorSelector
+		if err := w.openImageCoverEditor(ctx, page); err != nil {
+			return err
+		}
+	} else if err := w.openCoverEditor(ctx, page); err != nil {
+		return err
+	}
+	if err := w.activateCoverTemplateTab(ctx, page, modalSelector); err != nil {
+		return err
+	}
+	if template == "无模板" {
+		if err := w.selectCoverTemplateMaterial(ctx, page, modalSelector, -1, "无模板"); err != nil {
+			return err
+		}
+	} else {
+		if err := w.selectCoverTemplateCategory(ctx, page, modalSelector, template); err != nil {
+			return err
+		}
+		if err := w.selectCoverTemplateMaterial(ctx, page, modalSelector, index, ""); err != nil {
+			return err
+		}
+	}
+	return w.completeCoverEditor(ctx, page, modalSelector)
+}
+
+func (w *PublishWorkflow) activateCoverTemplateTab(ctx context.Context, page *platform.Page, modalSelector string) error {
+	deadline := time.Now().Add(w.opts.UITimeout)
+	for {
+		script := fmt.Sprintf(`(() => {
+			const visible = (el) => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
+			const modal = document.querySelector(%q);
+			if (!modal) return false;
+			if (modal.querySelectorAll('.tab-container .tab').length > 0) return true;
+			const tab = [...modal.querySelectorAll('*')].find((el) => visible(el) && (el.innerText || '').trim() === %q);
+			if (!tab) return false;
+			tab.click();
+			return false;
+		})()`, modalSelector, defaultCoverTemplateTabText)
+		ready, err := page.Eval(ctx, script)
+		if err == nil {
+			if ok, _ := ready.(bool); ok {
+				return nil
+			}
+		}
+		if time.Now().After(deadline) {
+			return errors.New("cover template tab was not found")
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(w.opts.PollInterval):
+		}
+	}
+}
+
+func (w *PublishWorkflow) selectCoverTemplateCategory(ctx context.Context, page *platform.Page, modalSelector, category string) error {
+	script := fmt.Sprintf(`(() => {
+		const visible = (el) => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
+		const modal = document.querySelector(%q);
+		if (!modal) return false;
+		const matches = [...modal.querySelectorAll('*')]
+			.filter((el) => visible(el) && (el.innerText || '').trim() === %q)
+			.sort((a, b) => a.querySelectorAll('*').length - b.querySelectorAll('*').length);
+		if (!matches.length) return false;
+		const item = matches[0].closest('.item') || matches[0];
+		item.click();
+		return true;
+	})()`, modalSelector, category)
+	deadline := time.Now().Add(w.opts.UITimeout)
+	for {
+		ready, err := page.Eval(ctx, script)
+		if err == nil {
+			if ok, _ := ready.(bool); ok {
+				return nil
+			}
+		}
+		if time.Now().After(deadline) {
+			detail, _ := page.Eval(ctx, fmt.Sprintf(`(() => {
+				const modal = document.querySelector(%q);
+				return modal ? (modal.innerText || '').slice(0, 500) : '';
+			})()`, modalSelector))
+			return fmt.Errorf("cover template category %q was not found; modal=%v", category, detail)
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(w.opts.PollInterval):
+		}
+	}
+}
+
+func (w *PublishWorkflow) selectCoverTemplateMaterial(ctx context.Context, page *platform.Page, modalSelector string, index int, exactText string) error {
+	script := fmt.Sprintf(`(() => {
+		const visible = (el) => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
+		const modal = document.querySelector(%q);
+		if (!modal) return false;
+		const materials = [...modal.querySelectorAll('.materials-area .material')].filter(visible);
+		let item;
+		if (%q !== '') {
+			item = materials.find((el) => (el.innerText || '').trim() === %q);
+		} else {
+			const templates = materials.filter((el) => (el.innerText || '').trim() !== '无模板');
+			item = templates[%d];
+		}
+		if (!item) return false;
+		item.click();
+		return true;
+	})()`, modalSelector, exactText, exactText, index)
+	deadline := time.Now().Add(w.opts.UITimeout)
+	for {
+		ready, err := page.Eval(ctx, script)
+		if err == nil {
+			if ok, _ := ready.(bool); ok {
+				return nil
+			}
+		}
+		if time.Now().After(deadline) {
+			if exactText != "" {
+				return fmt.Errorf("cover template %q was not found", exactText)
+			}
+			return fmt.Errorf("cover template index %d was not found", index)
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(w.opts.PollInterval):
+		}
+	}
+}
+
+func (w *PublishWorkflow) setAICover(ctx context.Context, page *platform.Page, index int) error {
+	if err := w.waitForSelector(ctx, page, defaultAICoverGenerateSelector, w.opts.UITimeout); err != nil {
+		return fmt.Errorf("AI cover button: %w", err)
+	}
+	clickScript := fmt.Sprintf(`(() => {
+		const button = document.querySelector(%q);
+		if (!button) return false;
+		button.click();
+		return true;
+	})()`, defaultAICoverGenerateSelector)
+	if clicked, err := page.Eval(ctx, clickScript); err != nil {
+		return err
+	} else if ok, _ := clicked.(bool); !ok {
+		return errors.New("AI cover button not found")
+	}
+	deadline := time.Now().Add(w.opts.UploadTimeout)
+	agreementHandled := false
+	for {
+		raw, err := page.Eval(ctx, fmt.Sprintf(`JSON.stringify({
+			agreement: !!document.querySelector(%q),
+			candidates: document.querySelectorAll(%q).length,
+			done: (document.body.innerText || '').includes('已为你生成封面')
+		})`, defaultAICoverAgreementSelector, defaultAICoverCandidateSelector))
+		if err == nil {
+			var state struct {
+				Agreement  bool `json:"agreement"`
+				Candidates int  `json:"candidates"`
+				Done       bool `json:"done"`
+			}
+			if json.Unmarshal([]byte(fmt.Sprint(raw)), &state) == nil {
+				if state.Agreement {
+					if agreementHandled {
+						// The checkbox may not have registered yet; retry confirm.
+					}
+					if !agreementHandled {
+						if err := w.acceptAICoverAgreement(ctx, page); err != nil {
+							return err
+						}
+						agreementHandled = true
+					}
+				}
+				if state.Done && state.Candidates > index {
+					break
+				}
+			}
+		}
+		if time.Now().After(deadline) {
+			return errors.New("AI cover candidates did not appear")
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(w.opts.PollInterval):
+		}
+	}
+	selectScript := fmt.Sprintf(`(() => {
+		const visible = (el) => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
+		const candidates = [...document.querySelectorAll(%q)].filter(visible);
+		const candidate = candidates[%d];
+		if (!candidate) return false;
+		candidate.click();
+		return true;
+	})()`, defaultAICoverCandidateSelector, index)
+	if clicked, err := page.Eval(ctx, selectScript); err != nil {
+		return err
+	} else if ok, _ := clicked.(bool); !ok {
+		return fmt.Errorf("AI cover candidate %d was not clickable", index)
+	}
+	if err := w.waitForButtonText(ctx, page, defaultAICoverApplyText, w.opts.UITimeout); err != nil {
+		return err
+	}
+	applyScript := fmt.Sprintf(`(() => {
+		const visible = (el) => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
+		const button = [...document.querySelectorAll('button, [role="button"]')]
+			.find((el) => visible(el) && (el.innerText || '').trim() === %q && !el.disabled);
+		if (!button) return false;
+		button.click();
+		return true;
+	})()`, defaultAICoverApplyText)
+	if clicked, err := page.Eval(ctx, applyScript); err != nil {
+		return err
+	} else if ok, _ := clicked.(bool); !ok {
+		return errors.New("AI cover apply button was not clickable")
+	}
+	appliedDeadline := time.Now().Add(w.opts.UITimeout)
+	for {
+		raw, err := page.Eval(ctx, fmt.Sprintf(`(() => (document.body.innerText || '').includes(%q))()`, defaultAICoverAppliedText))
+		if err == nil {
+			if applied, ok := raw.(bool); ok && applied {
+				return nil
+			}
+		}
+		if time.Now().After(appliedDeadline) {
+			return errors.New("AI cover did not report applied state")
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(w.opts.PollInterval):
+		}
+	}
+}
+
+func (w *PublishWorkflow) setImageAICover(ctx context.Context, page *platform.Page, index int) error {
+	if err := w.waitForSelector(ctx, page, ".ai-image-cover-entry", w.opts.UITimeout); err != nil {
+		return fmt.Errorf("image AI cover entry: %w", err)
+	}
+	if _, err := page.Eval(ctx, `(() => {
+		const entry = document.querySelector('.ai-image-cover-entry');
+		if (entry && !entry.classList.contains('is-expanded')) entry.click();
+		return !!entry;
+	})()`); err != nil {
+		return err
+	}
+	if err := w.waitForSelector(ctx, page, ".ai-image-cover__generate", w.opts.UITimeout); err != nil {
+		return fmt.Errorf("image AI cover generate button: %w", err)
+	}
+	if _, err := page.Eval(ctx, `document.querySelector('.ai-image-cover__generate').click()`); err != nil {
+		return err
+	}
+	deadline := time.Now().Add(w.opts.UploadTimeout)
+	agreementHandled := false
+	for {
+		raw, err := page.Eval(ctx, fmt.Sprintf(`JSON.stringify({
+			agreement: !!document.querySelector(%q),
+			candidates: document.querySelectorAll('.ai-image-cover__apply').length,
+			done: (document.body.innerText || '').includes('已为你优化封面')
+		})`, defaultAICoverAgreementSelector))
+		if err == nil {
+			var state struct {
+				Agreement  bool `json:"agreement"`
+				Candidates int  `json:"candidates"`
+				Done       bool `json:"done"`
+			}
+			if json.Unmarshal([]byte(fmt.Sprint(raw)), &state) == nil {
+				if state.Agreement && !agreementHandled {
+					if err := w.acceptAICoverAgreement(ctx, page); err != nil {
+						return err
+					}
+					agreementHandled = true
+				}
+				if state.Done && state.Candidates > index {
+					break
+				}
+			}
+		}
+		if time.Now().After(deadline) {
+			return errors.New("image AI cover candidates did not appear")
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(w.opts.PollInterval):
+		}
+	}
+	applyScript := fmt.Sprintf(`(() => {
+		const visible = (el) => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
+		const buttons = [...document.querySelectorAll('.ai-image-cover__apply')].filter(visible);
+		const button = buttons[%d];
+		if (!button || button.disabled) return false;
+		button.click();
+		return true;
+	})()`, index)
+	if clicked, err := page.Eval(ctx, applyScript); err != nil {
+		return err
+	} else if ok, _ := clicked.(bool); !ok {
+		return fmt.Errorf("image AI cover candidate %d was not clickable", index)
+	}
+	return nil
+}
+
+func (w *PublishWorkflow) acceptAICoverAgreement(ctx context.Context, page *platform.Page) error {
+	checkboxScript := fmt.Sprintf(`(() => {
+		const label = document.querySelector(%q);
+		if (!label) return false;
+		if (label.querySelector('.unchecked')) label.click();
+		return true;
+	})()`, defaultAICoverCheckboxSelector)
+	if _, err := page.Eval(ctx, checkboxScript); err != nil {
+		return err
+	}
+	time.Sleep(500 * time.Millisecond)
+	deadline := time.Now().Add(w.opts.UITimeout)
+	confirmScript := fmt.Sprintf(`(() => {
+		const button = document.querySelector(%q);
+		if (!button || button.disabled) return false;
+		button.click();
+		return true;
+	})()`, defaultAICoverConfirmSelector)
+	for {
+		clicked, err := page.Eval(ctx, confirmScript)
+		if err == nil {
+			if ok, _ := clicked.(bool); ok {
+				return nil
+			}
+		}
+		if time.Now().After(deadline) {
+			return errors.New("AI cover agreement was not confirmable")
 		}
 		select {
 		case <-ctx.Done():
@@ -1495,6 +1969,24 @@ func prepareInput(input *Input, maxImages int) ([]string, string, error) {
 		return nil, "", errors.New("video or images is required")
 	}
 	mediaType := "video"
+	input.CoverTemplate = strings.TrimSpace(input.CoverTemplate)
+	if input.CoverAI && input.CoverTemplate != "" {
+		return nil, "", errors.New("provide either cover_ai or cover_template, not both")
+	}
+	if input.Cover != "" && (input.CoverAI || input.CoverTemplate != "") {
+		return nil, "", errors.New("provide either cover or cover_ai/cover_template, not both")
+	}
+	if input.CoverAI {
+		if !input.AcceptAICoverTerms {
+			return nil, "", errors.New("cover_ai requires accept_ai_cover_terms=true")
+		}
+		if input.CoverAIIndex < 0 {
+			return nil, "", errors.New("cover_ai_index must not be negative")
+		}
+	}
+	if input.CoverTemplate != "" && input.CoverTemplateIndex < 0 {
+		return nil, "", errors.New("cover_template_index must not be negative")
+	}
 	if hasImages {
 		mediaType = "image"
 		if maxImages <= 0 {
@@ -1545,6 +2037,9 @@ func prepareInput(input *Input, maxImages int) ([]string, string, error) {
 		}
 	}
 	if hasImages {
+		if (input.CoverAI || input.CoverTemplate != "") && input.CoverCrop != "" {
+			return nil, "", errors.New("cover_crop cannot be combined with cover_ai/cover_template")
+		}
 		crop, err := normalizeCoverCrop(input.CoverCrop, "image")
 		if err != nil {
 			return nil, "", err

@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -22,7 +23,7 @@ func TestPublishMetadata(t *testing.T) {
 	if wf.Name() != "xiaohongshu.notes.publish" {
 		t.Fatalf("Name = %q", wf.Name())
 	}
-	if wf.Version() != "0.4.0" {
+	if wf.Version() != "0.5.0" {
 		t.Fatalf("Version = %q", wf.Version())
 	}
 	if !json.Valid(wf.InputSchema()) {
@@ -61,10 +62,42 @@ func TestPublishInputValidation(t *testing.T) {
 		{AccountID: "a", Images: []string{image}, Title: "标题", ImageOrder: []int{0, 0}},
 		{AccountID: "a", Images: []string{image}, Title: "标题", ImageOrder: []int{0}, CoverIndex: 1},
 		{AccountID: "a", Images: []string{image}, Title: "标题", CoverCrop: "2:1"},
+		{AccountID: "a", Video: video, Title: "标题", CoverAI: true},
+		{AccountID: "a", Video: video, Title: "标题", CoverAI: true, AcceptAICoverTerms: true, CoverTemplate: "美食"},
+		{AccountID: "a", Video: video, Title: "标题", Cover: image, CoverAI: true, AcceptAICoverTerms: true},
+		{AccountID: "a", Images: []string{image}, Title: "标题", CoverCrop: "1:1", CoverTemplate: "美食"},
+		{AccountID: "a", Images: []string{image}, Title: "标题", CoverAIIndex: -1, AcceptAICoverTerms: true, CoverAI: true},
 	}
 	for _, input := range cases {
 		if _, _, err := prepareInput(&input, 1); err == nil {
 			t.Fatalf("prepareInput(%+v) succeeded, want error", input)
+		}
+	}
+}
+
+func TestPublishCoverModes(t *testing.T) {
+	dir := t.TempDir()
+	video := filepath.Join(dir, "video.mp4")
+	if err := os.WriteFile(video, []byte("video"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	image := filepath.Join(dir, "image.jpg")
+	if err := os.WriteFile(image, []byte("image"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cases := []Input{
+		{AccountID: "a", Video: video, Title: "标题", CoverAI: true, AcceptAICoverTerms: true},
+		{AccountID: "a", Video: video, Title: "标题", CoverTemplate: " 美食 ", CoverTemplateIndex: 1},
+		{AccountID: "a", Images: []string{image}, Title: "标题", CoverAI: true, AcceptAICoverTerms: true},
+		{AccountID: "a", Images: []string{image}, Title: "标题", CoverTemplate: "无模板"},
+	}
+	for _, input := range cases {
+		got := input
+		if _, _, err := prepareInput(&got, 1); err != nil {
+			t.Fatalf("prepareInput(%+v): %v", input, err)
+		}
+		if got.CoverTemplate != strings.TrimSpace(got.CoverTemplate) {
+			t.Fatalf("cover template not trimmed: %q", got.CoverTemplate)
 		}
 	}
 }

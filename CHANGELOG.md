@@ -1,5 +1,13 @@
 # 变更记录
 
+## 0.41.0 - 2027-01-02
+
+- 升级到 core `v0.22.0`；
+- `wechat.videos.crawl` 升级到 workflow `0.8.0`，每个视频输出 `comments_truncated`；
+- 当评论分页达到 maxPages 仍有下页时，canonical `wechat.comment` coverage 标记截断；
+- 可使用 core `lionrpa-media-archive` 与 systemd timer 归档媒体；
+- 当前真实账号只有 1 条评论，多页评论截断仍无真实数据可验证。
+
 ## 0.40.0 - 2027-01-01
 
 - 升级到 core `v0.21.0`；

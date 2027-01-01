@@ -358,7 +358,7 @@ func newCrawlWorkflow(opts Options) *CrawlWorkflow {
 func (w *CrawlWorkflow) Name() string { return "wechat.videos.crawl" }
 
 // Version returns the workflow version.
-func (w *CrawlWorkflow) Version() string { return "0.7.0" }
+func (w *CrawlWorkflow) Version() string { return "0.8.0" }
 
 // Description explains what the workflow does.
 func (w *CrawlWorkflow) Description() string {

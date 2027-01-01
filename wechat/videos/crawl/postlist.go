@@ -115,11 +115,12 @@ func (w *CrawlWorkflow) listPublished(
 	for _, item := range selected {
 		video := videoFromPost(item)
 		if item.CommentCount > 0 {
-			comments, err := w.fetchComments(ctx, page, item.ObjectID)
+			comments, truncated, err := w.fetchComments(ctx, page, item.ObjectID)
 			if err != nil {
 				return nil, 0, 0, err
 			}
 			video.Comments = comments
+			video.CommentsTruncated = truncated
 		}
 		if shortURL, err := w.fetchShortLink(ctx, page, item.ObjectID); err == nil {
 			video.URL = shortURL
@@ -286,24 +287,24 @@ func (w *CrawlWorkflow) fetchComments(
 	ctx context.Context,
 	page *platform.Page,
 	exportID string,
-) ([]map[string]any, error) {
+) ([]map[string]any, bool, error) {
 	all := make([]map[string]any, 0)
 	lastBuff := ""
 	for pageNumber := 0; pageNumber < w.maxPages; pageNumber++ {
 		resp, err := w.fetchCommentPage(ctx, page, exportID, lastBuff)
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
 		if resp.ErrCode != 0 {
-			return nil, fmt.Errorf("video comment API: errCode=%d errMsg=%s", resp.ErrCode, resp.ErrMsg)
+			return nil, false, fmt.Errorf("video comment API: errCode=%d errMsg=%s", resp.ErrCode, resp.ErrMsg)
 		}
 		all = append(all, resp.Data.Comments...)
 		if resp.Data.DownContinueFlag == 0 || resp.Data.LastBuff == "" {
-			break
+			return all, false, nil
 		}
 		lastBuff = resp.Data.LastBuff
 	}
-	return all, nil
+	return all, true, nil
 }
 
 func (w *CrawlWorkflow) fetchCommentPage(
