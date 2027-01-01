@@ -288,10 +288,16 @@ func (w *CrawlWorkflow) fetchComments(
 	page *platform.Page,
 	exportID string,
 ) ([]map[string]any, bool, error) {
+	return fetchCommentPages(w.maxPages, func(lastBuff string) (commentListResponse, error) {
+		return w.fetchCommentPage(ctx, page, exportID, lastBuff)
+	})
+}
+
+func fetchCommentPages(maxPages int, fetch func(lastBuff string) (commentListResponse, error)) ([]map[string]any, bool, error) {
 	all := make([]map[string]any, 0)
 	lastBuff := ""
-	for pageNumber := 0; pageNumber < w.maxPages; pageNumber++ {
-		resp, err := w.fetchCommentPage(ctx, page, exportID, lastBuff)
+	for pageNumber := 0; pageNumber < maxPages; pageNumber++ {
+		resp, err := fetch(lastBuff)
 		if err != nil {
 			return nil, false, err
 		}
