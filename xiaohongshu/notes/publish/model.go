@@ -13,20 +13,21 @@ import "encoding/json"
 
 // Input is the JSON input for Xiaohongshu video/image note publishing.
 type Input struct {
-	AccountID       string   `json:"account_id"`
-	Video           string   `json:"video,omitempty"`
-	Images          []string `json:"images,omitempty"`
-	Cover           string   `json:"cover,omitempty"`
-	CoverCrop       string   `json:"cover_crop,omitempty"`
-	CoverIndex      int      `json:"cover_index,omitempty"`
-	ImageOrder      []int    `json:"image_order,omitempty"`
-	Title           string   `json:"title"`
-	Description     string   `json:"description,omitempty"`
-	Topics          []string `json:"topics,omitempty"`
-	Visibility      string   `json:"visibility,omitempty"`
-	VisibilityUsers []string `json:"visibility_users,omitempty"`
-	ScheduledAt     string   `json:"scheduled_at,omitempty"`
-	DryRun          bool     `json:"dry_run,omitempty"`
+	AccountID         string   `json:"account_id"`
+	Video             string   `json:"video,omitempty"`
+	Images            []string `json:"images,omitempty"`
+	Cover             string   `json:"cover,omitempty"`
+	CoverCrop         string   `json:"cover_crop,omitempty"`
+	CoverIndex        int      `json:"cover_index,omitempty"`
+	ImageOrder        []int    `json:"image_order,omitempty"`
+	Title             string   `json:"title"`
+	Description       string   `json:"description,omitempty"`
+	Topics            []string `json:"topics,omitempty"`
+	Visibility        string   `json:"visibility,omitempty"`
+	VisibilityUsers   []string `json:"visibility_users,omitempty"`
+	VisibilityUserIDs []string `json:"visibility_user_ids,omitempty"`
+	ScheduledAt       string   `json:"scheduled_at,omitempty"`
+	DryRun            bool     `json:"dry_run,omitempty"`
 }
 
 // Output describes one publish attempt.
@@ -39,6 +40,7 @@ type Output struct {
 	Topics            []string `json:"topics,omitempty"`
 	Visibility        string   `json:"visibility,omitempty"`
 	VisibilityUsers   []string `json:"visibility_users,omitempty"`
+	VisibilityUserIDs []string `json:"visibility_user_ids,omitempty"`
 	ScheduledAt       string   `json:"scheduled_at,omitempty"`
 	Scheduled         bool     `json:"scheduled"`
 	PlatformNoteID    string   `json:"platform_note_id,omitempty"`
@@ -69,6 +71,7 @@ var inputSchema = json.RawMessage(`{
     "topics": {"type": "array", "items": {"type": "string"}},
     "visibility": {"type": "string", "enum": ["public", "private", "mutual", "include", "exclude"]},
     "visibility_users": {"type": "array", "items": {"type": "string", "minLength": 1}},
+    "visibility_user_ids": {"type": "array", "items": {"type": "string", "pattern": "^[0-9a-fA-F]{24}$"}},
     "scheduled_at": {"type": "string"},
     "dry_run": {"type": "boolean"}
   }

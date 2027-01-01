@@ -17,6 +17,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -307,7 +308,7 @@ func NewWithOptions(opts Options) (*PublishWorkflow, error) {
 func (w *PublishWorkflow) Name() string { return "xiaohongshu.notes.publish" }
 
 // Version identifies the workflow revision.
-func (w *PublishWorkflow) Version() string { return "0.3.0" }
+func (w *PublishWorkflow) Version() string { return "0.4.0" }
 
 // Description explains the workflow.
 func (w *PublishWorkflow) Description() string {
@@ -420,18 +421,19 @@ func (w *PublishWorkflow) Run(
 
 	if input.DryRun {
 		data, err := json.Marshal(Output{
-			Published:       false,
-			DryRun:          true,
-			FinalURL:        page.URL(ctx),
-			Title:           input.Title,
-			MediaType:       mediaType,
-			Topics:          topics,
-			Visibility:      input.Visibility,
-			VisibilityUsers: input.VisibilityUsers,
-			ScheduledAt:     input.ScheduledAt,
-			Scheduled:       input.ScheduledAt != "",
-			CoverUploaded:   input.Cover != "",
-			CoverCrop:       input.CoverCrop,
+			Published:         false,
+			DryRun:            true,
+			FinalURL:          page.URL(ctx),
+			Title:             input.Title,
+			MediaType:         mediaType,
+			Topics:            topics,
+			Visibility:        input.Visibility,
+			VisibilityUsers:   input.VisibilityUsers,
+			VisibilityUserIDs: input.VisibilityUserIDs,
+			ScheduledAt:       input.ScheduledAt,
+			Scheduled:         input.ScheduledAt != "",
+			CoverUploaded:     input.Cover != "",
+			CoverCrop:         input.CoverCrop,
 		})
 		if err != nil {
 			return rpaflow.Result{}, err
@@ -462,6 +464,7 @@ func (w *PublishWorkflow) Run(
 		Topics:            topics,
 		Visibility:        input.Visibility,
 		VisibilityUsers:   input.VisibilityUsers,
+		VisibilityUserIDs: input.VisibilityUserIDs,
 		ScheduledAt:       input.ScheduledAt,
 		Scheduled:         input.ScheduledAt != "",
 		CoverUploaded:     input.Cover != "",
@@ -710,7 +713,7 @@ func (w *PublishWorkflow) applyPublishOptions(ctx context.Context, page *platfor
 		return ctx.Err()
 	case <-time.After(750 * time.Millisecond):
 	}
-	if err := w.setVisibility(ctx, page, input.Visibility, input.VisibilityUsers); err != nil {
+	if err := w.setVisibility(ctx, page, input.Visibility, input.VisibilityUsers, input.VisibilityUserIDs); err != nil {
 		return fmt.Errorf("set visibility: %w", err)
 	}
 	if input.ScheduledAt != "" {
@@ -733,7 +736,7 @@ func (w *PublishWorkflow) dismissGuide(ctx context.Context, page *platform.Page)
 	_, _ = page.Eval(ctx, script)
 }
 
-func (w *PublishWorkflow) setVisibility(ctx context.Context, page *platform.Page, visibility string, users []string) error {
+func (w *PublishWorkflow) setVisibility(ctx context.Context, page *platform.Page, visibility string, users, userIDs []string) error {
 	target, normal := visibilityLabels[visibility]
 	custom := false
 	if !normal {
@@ -831,7 +834,7 @@ func (w *PublishWorkflow) setVisibility(ctx context.Context, page *platform.Page
 		return errors.New("visibility option was not clickable")
 	}
 	if custom {
-		if err := w.selectVisibilityUsers(ctx, page, users); err != nil {
+		if err := w.selectVisibilityUsers(ctx, page, users, userIDs); err != nil {
 			return err
 		}
 	}
@@ -851,12 +854,22 @@ func (w *PublishWorkflow) setVisibility(ctx context.Context, page *platform.Page
 	return nil
 }
 
-func (w *PublishWorkflow) selectVisibilityUsers(ctx context.Context, page *platform.Page, users []string) error {
+func (w *PublishWorkflow) selectVisibilityUsers(ctx context.Context, page *platform.Page, users, userIDs []string) error {
 	if err := w.waitForSelector(ctx, page, w.opts.VisibilityUserSearch, w.opts.UITimeout); err != nil {
 		return fmt.Errorf("visibility user modal: %w", err)
 	}
+	if len(userIDs) > 0 {
+		if err := installVisibilityUserSearchHook(ctx, page); err != nil {
+			return fmt.Errorf("install visibility user search hook: %w", err)
+		}
+	}
 	for _, user := range users {
 		if err := w.selectVisibilityUser(ctx, page, user); err != nil {
+			return err
+		}
+	}
+	for _, userID := range userIDs {
+		if err := w.selectVisibilityUserByID(ctx, page, userID); err != nil {
 			return err
 		}
 	}
@@ -897,7 +910,7 @@ func (w *PublishWorkflow) selectVisibilityUsers(ctx context.Context, page *platf
 }
 
 func (w *PublishWorkflow) selectVisibilityUser(ctx context.Context, page *platform.Page, name string) error {
-	if err := page.Press(ctx, w.opts.VisibilityUserSearch, "Control+A"); err != nil {
+	if err := page.Fill(ctx, w.opts.VisibilityUserSearch, ""); err != nil {
 		return err
 	}
 	if err := page.Type(ctx, w.opts.VisibilityUserSearch, name); err != nil {
@@ -961,6 +974,195 @@ func (w *PublishWorkflow) selectVisibilityUser(ctx context.Context, page *platfo
 		}
 		if time.Now().After(deadline) {
 			return fmt.Errorf("visibility user %q was not selected", name)
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(w.opts.PollInterval):
+		}
+	}
+}
+
+func installVisibilityUserSearchHook(ctx context.Context, page *platform.Page) error {
+	_, err := page.Eval(ctx, `(() => {
+		if (window.__lionrpaUserSearchHooked) return true;
+		window.__lionrpaUserSearchHooked = true;
+		window.__lionrpaUserSearch = [];
+		const originalOpen = XMLHttpRequest.prototype.open;
+		const originalSend = XMLHttpRequest.prototype.send;
+		XMLHttpRequest.prototype.open = function(method, url) {
+			this.__lionrpaURL = String(url || '');
+			return originalOpen.apply(this, arguments);
+		};
+		XMLHttpRequest.prototype.send = function() {
+			this.addEventListener('load', () => {
+				try {
+					if (String(this.__lionrpaURL || '').includes('/note_privacy/search/user')) {
+						window.__lionrpaUserSearch.push({url: this.__lionrpaURL, body: this.responseText});
+					}
+				} catch (e) {}
+			});
+			return originalSend.apply(this, arguments);
+		};
+		if (window.fetch) {
+			const originalFetch = window.fetch;
+			window.fetch = async function(input, init) {
+				const response = await originalFetch.apply(this, arguments);
+				try {
+					const url = typeof input === 'string' ? input : (input && input.url) || '';
+					if (String(url).includes('/note_privacy/search/user')) {
+						const clone = response.clone();
+						window.__lionrpaUserSearch.push({url: String(url), body: await clone.text()});
+					}
+				} catch (e) {}
+				return response;
+			};
+		}
+		return true;
+	})()`)
+	return err
+}
+
+func (w *PublishWorkflow) selectVisibilityUserByID(ctx context.Context, page *platform.Page, userID string) error {
+	userID = strings.ToLower(strings.TrimSpace(userID))
+	if !visibilityUserIDPattern.MatchString(userID) {
+		return fmt.Errorf("visibility user ID %q must be a 24-character XHS user ID", userID)
+	}
+	if _, err := page.Eval(ctx, `window.__lionrpaUserSearch = []`); err != nil {
+		return err
+	}
+	if err := page.Fill(ctx, w.opts.VisibilityUserSearch, ""); err != nil {
+		return err
+	}
+	if err := page.Type(ctx, w.opts.VisibilityUserSearch, userID); err != nil {
+		return fmt.Errorf("type visibility user ID %q: %w", userID, err)
+	}
+	responseScript := fmt.Sprintf(`(() => {
+		const entries = window.__lionrpaUserSearch || [];
+		for (const entry of entries) {
+			try {
+				const url = new URL(entry.url, location.href);
+				if ((url.searchParams.get('keyword') || '').toLowerCase() === %q) return entry.body;
+			} catch (e) {}
+		}
+		return null;
+	})()`, userID)
+	deadline := time.Now().Add(w.opts.UITimeout)
+	var body string
+	for {
+		raw, err := page.Eval(ctx, responseScript)
+		if err == nil {
+			if value, ok := raw.(string); ok && value != "" {
+				body = value
+				break
+			}
+		}
+		if time.Now().After(deadline) {
+			return fmt.Errorf("visibility user ID %q search response was not found", userID)
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(w.opts.PollInterval):
+		}
+	}
+	index, nickname, err := findVisibilityUser(body, userID)
+	if err != nil {
+		return err
+	}
+	return w.selectVisibilityUserAt(ctx, page, index, nickname)
+}
+
+func findVisibilityUser(body, userID string) (int, string, error) {
+	var response struct {
+		Success bool   `json:"success"`
+		Code    int    `json:"code"`
+		Msg     string `json:"msg"`
+		Data    struct {
+			UserList []struct {
+				UserID   string `json:"user_id"`
+				NickName string `json:"nick_name"`
+			} `json:"user_list"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal([]byte(body), &response); err != nil {
+		return 0, "", fmt.Errorf("decode XHS visibility user search response: %w", err)
+	}
+	if !response.Success || response.Code != 0 {
+		return 0, "", fmt.Errorf("XHS visibility user search failed: code=%d msg=%s", response.Code, response.Msg)
+	}
+	for index, user := range response.Data.UserList {
+		if strings.EqualFold(user.UserID, userID) {
+			if strings.TrimSpace(user.NickName) == "" {
+				return 0, "", fmt.Errorf("XHS visibility user %q has no nickname", userID)
+			}
+			return index, user.NickName, nil
+		}
+	}
+	return 0, "", fmt.Errorf("XHS visibility user ID %q was not found", userID)
+}
+
+func (w *PublishWorkflow) selectVisibilityUserAt(ctx context.Context, page *platform.Page, index int, nickname string) error {
+	itemScript := fmt.Sprintf(`(() => {
+		const visible = (el) => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
+		const modal = document.querySelector(%q);
+		if (!modal) return false;
+		const items = [...modal.querySelectorAll(%q)].filter(visible);
+		const item = items[%d];
+		if (!item) return false;
+		return (item.innerText || '').trim() === %q;
+	})()`, w.opts.VisibilityUserModal, ".user-list:not(.selected) "+w.opts.VisibilityUserItem, index, nickname)
+	deadline := time.Now().Add(w.opts.UITimeout)
+	for {
+		ready, err := page.Eval(ctx, itemScript)
+		if err == nil {
+			if found, ok := ready.(bool); ok && found {
+				break
+			}
+		}
+		if time.Now().After(deadline) {
+			return fmt.Errorf("visibility user %q at result index %d was not found", nickname, index)
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(w.opts.PollInterval):
+		}
+	}
+	clickScript := fmt.Sprintf(`(() => {
+		const visible = (el) => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
+		const modal = document.querySelector(%q);
+		if (!modal) return false;
+		const items = [...modal.querySelectorAll(%q)].filter(visible);
+		const item = items[%d];
+		if (!item || (item.innerText || '').trim() !== %q) return false;
+		item.click();
+		return true;
+	})()`, w.opts.VisibilityUserModal, ".user-list:not(.selected) "+w.opts.VisibilityUserItem, index, nickname)
+	clicked, err := page.Eval(ctx, clickScript)
+	if err != nil {
+		return err
+	}
+	if ok, _ := clicked.(bool); !ok {
+		return fmt.Errorf("visibility user %q at result index %d was not clickable", nickname, index)
+	}
+	selectedScript := fmt.Sprintf(`(() => {
+		const visible = (el) => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
+		const modal = document.querySelector(%q);
+		if (!modal) return false;
+		return [...modal.querySelectorAll('.user-list.selected ' + %q)].some((el) =>
+			visible(el) && (el.innerText || '').trim() === %q);
+	})()`, w.opts.VisibilityUserModal, w.opts.VisibilityUserItem, nickname)
+	deadline = time.Now().Add(w.opts.UITimeout)
+	for {
+		selected, err := page.Eval(ctx, selectedScript)
+		if err == nil {
+			if ok, _ := selected.(bool); ok {
+				return nil
+			}
+		}
+		if time.Now().After(deadline) {
+			return fmt.Errorf("visibility user %q was not selected", nickname)
 		}
 		select {
 		case <-ctx.Done():
@@ -1406,17 +1608,35 @@ func prepareInput(input *Input, maxImages int) ([]string, string, error) {
 		seenUsers[user] = true
 		users = append(users, user)
 	}
+	userIDs := make([]string, 0, len(input.VisibilityUserIDs))
+	seenUserIDs := make(map[string]bool)
+	for _, userID := range input.VisibilityUserIDs {
+		userID = strings.ToLower(strings.TrimSpace(userID))
+		if userID == "" {
+			continue
+		}
+		if !visibilityUserIDPattern.MatchString(userID) {
+			return nil, "", fmt.Errorf("visibility_user_id %q must be a 24-character XHS user ID", userID)
+		}
+		if seenUserIDs[userID] {
+			continue
+		}
+		seenUserIDs[userID] = true
+		userIDs = append(userIDs, userID)
+	}
 	_, custom := customVisibilityLabels[visibility]
-	if custom && len(users) == 0 {
-		return nil, "", errors.New("visibility_users is required for include/exclude visibility")
+	totalUsers := len(users) + len(userIDs)
+	if custom && totalUsers == 0 {
+		return nil, "", errors.New("visibility_users or visibility_user_ids is required for include/exclude visibility")
 	}
-	if custom && len(users) > 200 {
-		return nil, "", errors.New("visibility_users must be at most 200")
+	if custom && totalUsers > 200 {
+		return nil, "", errors.New("visibility users and ids must be at most 200")
 	}
-	if !custom && len(users) > 0 {
-		return nil, "", errors.New("visibility_users is only supported for include/exclude visibility")
+	if !custom && totalUsers > 0 {
+		return nil, "", errors.New("visibility_users and visibility_user_ids are only supported for include/exclude visibility")
 	}
 	input.VisibilityUsers = users
+	input.VisibilityUserIDs = userIDs
 	scheduledAt, err := normalizeScheduledAt(input.ScheduledAt, time.Now())
 	if err != nil {
 		return nil, "", err
@@ -1426,6 +1646,8 @@ func prepareInput(input *Input, maxImages int) ([]string, string, error) {
 }
 
 const scheduleLayout = "2006-01-02 15:04"
+
+var visibilityUserIDPattern = regexp.MustCompile(`^[0-9a-f]{24}$`)
 
 var chinaLocation = time.FixedZone("Asia/Shanghai", 8*60*60)
 

@@ -1,5 +1,14 @@
 # Xiaohongshu Workflows Changelog
 
+## 0.5.0 - 2027-01-02
+
+- `xiaohongshu.notes.publish` 升级到 workflow `0.4.0`；
+- 自定义可见范围新增 `visibility_user_ids`，支持 24 位 XHS 用户 ID 精确匹配；
+- 通过发布页用户搜索响应中的 `user_id`/`nick_name` 关联 DOM 结果，避免同名昵称歧义；
+- 用户搜索改为先清空输入再输入，修复 `Control+A` 在某些页面状态下把 "a" 插入关键词的问题；
+- 真实 dry-run：`visibility=include`、`visibility_user_ids=["63a8e0d40000000026007974"]` 选中“静止说流量”成功；
+- 保留 `visibility_users` 昵称选择作为兼容路径。
+
 ## 0.4.8 - 2027-01-01
 
 - 升级到 core `v0.21.0`；

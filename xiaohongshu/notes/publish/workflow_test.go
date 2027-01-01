@@ -22,7 +22,7 @@ func TestPublishMetadata(t *testing.T) {
 	if wf.Name() != "xiaohongshu.notes.publish" {
 		t.Fatalf("Name = %q", wf.Name())
 	}
-	if wf.Version() != "0.3.0" {
+	if wf.Version() != "0.4.0" {
 		t.Fatalf("Version = %q", wf.Version())
 	}
 	if !json.Valid(wf.InputSchema()) {
@@ -193,6 +193,55 @@ func TestPublishImageOrderAndCoverCrop(t *testing.T) {
 	}
 	if coverInput.Images[0] != second {
 		t.Fatalf("cover images = %#v", coverInput.Images)
+	}
+}
+
+func TestPublishCustomVisibilityUserIDs(t *testing.T) {
+	dir := t.TempDir()
+	video := filepath.Join(dir, "video.mp4")
+	if err := os.WriteFile(video, []byte("video"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	input := Input{
+		AccountID:         "a",
+		Video:             video,
+		Title:             "标题",
+		Visibility:        "include",
+		VisibilityUserIDs: []string{" 63A8E0D40000000026007974 ", "63a8e0d40000000026007974", "63a8e0d40000000026007975"},
+	}
+	if _, _, err := prepareInput(&input, 18); err != nil {
+		t.Fatalf("prepareInput: %v", err)
+	}
+	if len(input.VisibilityUserIDs) != 2 || input.VisibilityUserIDs[0] != "63a8e0d40000000026007974" ||
+		input.VisibilityUserIDs[1] != "63a8e0d40000000026007975" {
+		t.Fatalf("VisibilityUserIDs = %#v", input.VisibilityUserIDs)
+	}
+	invalid := input
+	invalid.VisibilityUserIDs = []string{"user-1"}
+	if _, _, err := prepareInput(&invalid, 18); err == nil {
+		t.Fatal("invalid visibility_user_ids accepted")
+	}
+	invalid = input
+	invalid.Visibility = "public"
+	if _, _, err := prepareInput(&invalid, 18); err == nil {
+		t.Fatal("visibility_user_ids accepted for public visibility")
+	}
+}
+
+func TestFindVisibilityUserByID(t *testing.T) {
+	body := `{"success":true,"code":0,"data":{"user_list":[
+		{"user_id":"63a8e0d40000000026007975","nick_name":"其他用户"},
+		{"user_id":"63a8e0d40000000026007974","nick_name":"静止说流量"}
+	]}}`
+	index, nickname, err := findVisibilityUser(body, "63a8e0d40000000026007974")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if index != 1 || nickname != "静止说流量" {
+		t.Fatalf("index/nickname = %d/%q", index, nickname)
+	}
+	if _, _, err := findVisibilityUser(body, "000000000000000000000000"); err == nil {
+		t.Fatal("missing user ID did not fail")
 	}
 }
 
