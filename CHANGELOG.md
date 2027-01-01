@@ -1,5 +1,12 @@
 # 变更记录
 
+## 0.38.0 - 2027-01-01
+
+- 升级到 core `v0.20.0`；
+- account API 支持 `api.trusted_proxies` 下的真实客户端 IP 审计解析；
+- account API 支持 `token_envs` 双 Token 重叠轮换；
+- 生产部署包增加发送到 logrotate 的审计保留模板。
+
 ## 0.37.0 - 2027-01-01
 
 - 升级到 core `v0.19.0`；

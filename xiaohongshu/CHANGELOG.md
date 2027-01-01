@@ -1,5 +1,10 @@
 # Xiaohongshu Workflows Changelog
 
+## 0.4.7 - 2027-01-01
+
+- 升级到 core `v0.20.0`；
+- XHS task worker 继承 core 的 trusted-proxy/audit 安全性改进。
+
 ## 0.4.6 - 2027-01-01
 
 - 升级到 core `v0.19.0`；
