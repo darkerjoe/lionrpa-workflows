@@ -43,6 +43,29 @@ func TestAccountAPIHealthAndReadiness(t *testing.T) {
 	}
 }
 
+func TestAccountAPIAcceptsRotatingTokensForConsumer(t *testing.T) {
+	_, handler, _ := newTestServerWith(t, nil,
+		func(_ string, cfg *coreconfig.File) {
+			cfg.API.ConsumerID = ""
+		},
+		func(opts *accountapi.Options) {
+			opts.Token = ""
+			opts.Consumers = []accountapi.ConsumerCredential{
+				{ID: "example-consumer", Token: "old-token"},
+				{ID: "example-consumer", Token: "new-token"},
+			}
+		})
+	for _, token := range []string{"old-token", "new-token"} {
+		request := httptest.NewRequest(http.MethodGet, "/accounts", nil)
+		request.Header.Set("Authorization", "Bearer "+token)
+		recorder := httptest.NewRecorder()
+		handler.ServeHTTP(recorder, request)
+		if recorder.Code != http.StatusOK {
+			t.Fatalf("token %s status = %d body=%s", token, recorder.Code, recorder.Body.String())
+		}
+	}
+}
+
 func TestAccountAPICreateListGetAndAuth(t *testing.T) {
 	server, _ := newTestServer(t, nil)
 	handler := server.Handler()
@@ -274,6 +297,7 @@ func TestAccountAPIMultiConsumerAuditAndRateLimit(t *testing.T) {
 			cfg.API.ConsumerID = ""
 			cfg.API.AuditPath = filepath.Join(root, "audit.jsonl")
 			cfg.API.RateLimitPerMinute = 2
+			cfg.API.TrustedProxies = []string{"127.0.0.1/32"}
 		},
 		func(opts *accountapi.Options) {
 			opts.Token = ""
@@ -302,6 +326,12 @@ func TestAccountAPIMultiConsumerAuditAndRateLimit(t *testing.T) {
 	if status := doJSONStatusToken(t, client, http.MethodGet, api.URL+"/accounts/"+accountID, "", "token-b"); status != http.StatusNotFound {
 		t.Fatalf("cross-consumer get status = %d", status)
 	}
+	req := httptest.NewRequest(http.MethodGet, "/accounts", nil)
+	req.RemoteAddr = "127.0.0.1:5555"
+	req.Header.Set("Authorization", "Bearer token-b")
+	req.Header.Set("X-Forwarded-For", "203.0.113.7")
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
 	api.Close()
 
 	raw, err := os.ReadFile(filepath.Join(root, "audit.jsonl"))
@@ -309,7 +339,7 @@ func TestAccountAPIMultiConsumerAuditAndRateLimit(t *testing.T) {
 		t.Fatalf("read audit: %v", err)
 	}
 	audit := string(raw)
-	for _, want := range []string{`"consumer":"consumer-a"`, `"consumer":"consumer-b"`, `"status":429`} {
+	for _, want := range []string{`"consumer":"consumer-a"`, `"consumer":"consumer-b"`, `"status":429`, `"remote_addr":"203.0.113.7"`} {
 		if !strings.Contains(audit, want) {
 			t.Fatalf("audit missing %s: %s", want, audit)
 		}

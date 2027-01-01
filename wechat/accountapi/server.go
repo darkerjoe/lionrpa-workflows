@@ -37,6 +37,7 @@ import (
 	coreconfig "github.com/darkerjoe/lionrpa/config"
 	"github.com/darkerjoe/lionrpa/engine"
 	"github.com/darkerjoe/lionrpa/human"
+	"github.com/darkerjoe/lionrpa/netutil"
 	"github.com/darkerjoe/lionrpa/task"
 	"github.com/darkerjoe/lionrpa/web"
 	rpaflow "github.com/darkerjoe/lionrpa/workflow"
@@ -75,9 +76,10 @@ type Server struct {
 	tasks       *task.FileStore
 	locker      account.Locker
 	credentials map[[32]byte]string
-	limiter     *rateLimiter
-	audit       *auditLog
-	logger      *slog.Logger
+	limiter        *rateLimiter
+	audit          *auditLog
+	trustedProxies netutil.TrustedProxies
+	logger         *slog.Logger
 	ctx         context.Context
 	cancel      context.CancelFunc
 	wg          sync.WaitGroup
@@ -164,21 +166,20 @@ func New(opts Options) (*Server, error) {
 		credentials = []ConsumerCredential{{ID: opts.Runtime.API.ConsumerID, Token: token}}
 	}
 	credentialHashes := make(map[[32]byte]string, len(credentials))
-	seenConsumers := make(map[string]bool, len(credentials))
 	for _, credential := range credentials {
 		id := strings.TrimSpace(credential.ID)
 		token := strings.TrimSpace(credential.Token)
 		if id == "" || token == "" {
 			return nil, errors.New("accountapi: each consumer requires id and token")
 		}
-		if seenConsumers[id] {
-			return nil, errors.New("accountapi: duplicate consumer id")
-		}
-		seenConsumers[id] = true
 		credentialHashes[sha256.Sum256([]byte(token))] = id
 	}
 	if opts.Logger == nil {
 		opts.Logger = slog.New(slog.NewTextHandler(io.Discard, nil))
+	}
+	trustedProxies, err := netutil.ParseTrustedProxies(opts.Runtime.API.TrustedProxies)
+	if err != nil {
+		return nil, fmt.Errorf("accountapi: trusted proxies: %w", err)
 	}
 	store, err := account.NewFileStore(opts.Runtime.Account.StoreRoot)
 	if err != nil {
@@ -219,9 +220,10 @@ func New(opts Options) (*Server, error) {
 		tasks:       taskStore,
 		locker:      locker,
 		credentials: credentialHashes,
-		limiter:     newRateLimiter(opts.Runtime.API.RateLimitPerMinute),
-		audit:       audit,
-		logger:      opts.Logger,
+		limiter:        newRateLimiter(opts.Runtime.API.RateLimitPerMinute),
+		audit:          audit,
+		trustedProxies: trustedProxies,
+		logger:         opts.Logger,
 		ctx:         ctx,
 		cancel:      cancel,
 		sessions:    make(map[string]*loginSession),

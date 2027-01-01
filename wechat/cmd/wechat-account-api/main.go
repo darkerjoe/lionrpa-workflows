@@ -56,11 +56,13 @@ func run(rpaConfigPath, wechatConfigPath string, logger *slog.Logger) error {
 	var consumers []accountapi.ConsumerCredential
 	if len(rpaCfg.API.Consumers) > 0 {
 		for _, configured := range rpaCfg.API.Consumers {
-			value := strings.TrimSpace(os.Getenv(configured.TokenEnv))
-			if value == "" {
-				return fmt.Errorf("environment variable %s for api consumer %s is required", configured.TokenEnv, configured.ID)
+			for _, envName := range configured.TokenEnvNames() {
+				value := strings.TrimSpace(os.Getenv(envName))
+				if value == "" {
+					return fmt.Errorf("environment variable %s for api consumer %s is required", envName, configured.ID)
+				}
+				consumers = append(consumers, accountapi.ConsumerCredential{ID: configured.ID, Token: value})
 			}
-			consumers = append(consumers, accountapi.ConsumerCredential{ID: configured.ID, Token: value})
 		}
 	} else {
 		if rpaCfg.API.ConsumerID == "" {

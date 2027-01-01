@@ -1,5 +1,11 @@
 # 变更记录
 
+## 0.39.0 - 2027-01-01
+
+- 补齐 WeChat account API 的 trusted-proxy 客户端 IP 和 `token_envs` 轮换实现；
+- 0.38.0 标签只包含 core 依赖升级，不包含这部分 accountapi 代码，建议使用 0.39.0；
+- 同一 consumer ID 的多 Token 访问、可信代理 audit `remote_addr` 测试通过。
+
 ## 0.38.0 - 2027-01-01
 
 - 升级到 core `v0.20.0`；

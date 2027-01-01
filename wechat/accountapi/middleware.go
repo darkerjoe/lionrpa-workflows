@@ -19,6 +19,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/darkerjoe/lionrpa/netutil"
 )
 
 type consumerContextKey struct{}
@@ -172,7 +174,7 @@ func (s *Server) withAudit(next http.Handler) http.Handler {
 			Path:       r.URL.Path,
 			Status:     status,
 			DurationMS: time.Since(start).Milliseconds(),
-			RemoteAddr: r.RemoteAddr,
+			RemoteAddr: netutil.ClientIP(r.RemoteAddr, strings.Join(r.Header.Values("X-Forwarded-For"), ","), s.trustedProxies),
 		}
 		if err := s.audit.write(entry); err != nil {
 			s.logger.Warn("account api audit write failed", "error", err)
