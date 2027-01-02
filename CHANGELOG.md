@@ -1,5 +1,12 @@
 # 变更记录
 
+## 0.45.0 - 2027-01-02
+
+- `wechat.videos.login` 升级到 0.3.1；
+- 修复视频号二维码截图：从登录页 `iframe` 中定位二维码、隐藏父页面“加载失败”遮罩，并将二维码移到截图可见区域；
+- 已用真实账号扫码验证，选择 `芯造新能源` 后登录成功；
+- 账号 API 的异步登录会话复用修复后的截图逻辑；本轮真实账号通过可见二维码人工扫码完成，API 登录会话遇 `Inspected target navigated or closed` / `context deadline exceeded`，需继续复测。
+
 ## 0.44.0 - 2027-01-02
 
 - `wechat.videos.login` 升级到 0.3.0，新增可选输入 `video_account_name`；

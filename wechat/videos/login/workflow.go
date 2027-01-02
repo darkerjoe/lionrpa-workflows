@@ -179,7 +179,7 @@ func newLoginWorkflow(opts Options) *LoginWorkflow {
 func (w *LoginWorkflow) Name() string { return "wechat.videos.login" }
 
 // Version returns the workflow version.
-func (w *LoginWorkflow) Version() string { return "0.3.0" }
+func (w *LoginWorkflow) Version() string { return "0.3.1" }
 
 // Description explains what the workflow does.
 func (w *LoginWorkflow) Description() string {

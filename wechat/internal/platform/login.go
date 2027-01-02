@@ -95,6 +95,7 @@ func EnsureLoggedIn(
 	if err := page.Navigate(ctx, opts.LoginURL); err != nil {
 		return nil, err
 	}
+	_ = PrepareLoginScreenshot(ctx, page)
 	screenshot, _ := page.Screenshot(ctx)
 	request := newLoginRequest(page.URL(ctx), screenshot)
 
@@ -118,6 +119,7 @@ func EnsureLoggedIn(
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
 	}
+	_ = PrepareLoginScreenshot(ctx, page)
 	if screenshot, shotErr := page.Screenshot(ctx); shotErr == nil {
 		return newLoginRequest(page.URL(ctx), screenshot), nil
 	}
