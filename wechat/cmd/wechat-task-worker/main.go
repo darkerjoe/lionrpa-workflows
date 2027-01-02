@@ -23,6 +23,7 @@ import (
 
 	"github.com/darkerjoe/liongo-modules/browser"
 	"github.com/darkerjoe/lionrpa-workflows/wechat/config"
+	creatorscrawl "github.com/darkerjoe/lionrpa-workflows/wechat/creators/crawl"
 	"github.com/darkerjoe/lionrpa-workflows/wechat/videos/crawl"
 	"github.com/darkerjoe/lionrpa-workflows/wechat/videos/login"
 	"github.com/darkerjoe/lionrpa-workflows/wechat/videos/publish"
@@ -134,6 +135,7 @@ func run(rpaConfigPath, wechatConfigPath string, once bool, logger *slog.Logger)
 	if err != nil {
 		return err
 	}
+	creatorCrawlWorkflow := creatorscrawl.New(crawlWorkflow)
 	loginWorkflow, err := login.NewWithOptions(wfCfg.LoginOptions())
 	if err != nil {
 		return err
@@ -164,7 +166,7 @@ func run(rpaConfigPath, wechatConfigPath string, once bool, logger *slog.Logger)
 	}
 	eng, err := engine.New(engine.Options{
 		Channels:  []channel.Channel{webChannel},
-		Workflows: []rpaflow.Workflow{publishWorkflow, crawlWorkflow, loginWorkflow, leadersWorkflow, leaderProductsWorkflow, merchantsWorkflow, accountsWorkflow, selectAccountWorkflow, storeLoginWorkflow},
+		Workflows: []rpaflow.Workflow{publishWorkflow, crawlWorkflow, creatorCrawlWorkflow, loginWorkflow, leadersWorkflow, leaderProductsWorkflow, merchantsWorkflow, accountsWorkflow, selectAccountWorkflow, storeLoginWorkflow},
 	})
 	if err != nil {
 		return err

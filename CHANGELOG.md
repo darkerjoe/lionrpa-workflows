@@ -1,5 +1,13 @@
 # 变更记录
 
+## 0.42.0 - 2027-01-02
+
+- 升级到 core `v0.24.0`；
+- 新增 `wechat.creators.crawl` workflow `0.1.0`，产出/投影 `wechat.creator`，并保留 `wechat.video`、`wechat.comment` 数据；
+- `wechat.creator` 是通用视频号创作者数据能力，不包含 dayushijie 的用户/角色绑定逻辑；
+- 使用共享的视频号 crawl 实现和配置；
+- 更新 `wechat.videos.crawl` 的 canonical 投影说明：新增 `wechat.creator`。
+
 ## 0.41.1 - 2027-01-02
 
 - 提取 `fetchCommentPages` 可测分页循环；
