@@ -81,6 +81,7 @@ type CrawlConfig struct {
 	ShadowHost            string              `json:"shadow_host"`
 	ProfileNameSelector   string              `json:"profile_name_selector"`
 	ProfileIDSelector     string              `json:"profile_id_selector"`
+	ProfileAvatarSelector string              `json:"profile_avatar_selector"`
 	ProfileMetricSelector string              `json:"profile_metric_selector"`
 	ProfileVideoLabel     string              `json:"profile_video_label"`
 	ProfileFollowersLabel string              `json:"profile_followers_label"`
@@ -235,6 +236,7 @@ func Default() File {
 			ShadowHost:            crawlDefaults.ShadowHost,
 			ProfileNameSelector:   crawlDefaults.ProfileNameSelector,
 			ProfileIDSelector:     crawlDefaults.ProfileIDSelector,
+			ProfileAvatarSelector: crawlDefaults.ProfileAvatarSelector,
 			ProfileMetricSelector: crawlDefaults.ProfileMetricSelector,
 			ProfileVideoLabel:     crawlDefaults.ProfileVideoLabel,
 			ProfileFollowersLabel: crawlDefaults.ProfileFollowersLabel,
@@ -463,6 +465,7 @@ func (c File) CrawlOptions() crawl.Options {
 		ShadowHost:            c.Crawl.ShadowHost,
 		ProfileNameSelector:   c.Crawl.ProfileNameSelector,
 		ProfileIDSelector:     c.Crawl.ProfileIDSelector,
+		ProfileAvatarSelector: c.Crawl.ProfileAvatarSelector,
 		ProfileMetricSelector: c.Crawl.ProfileMetricSelector,
 		ProfileVideoLabel:     c.Crawl.ProfileVideoLabel,
 		ProfileFollowersLabel: c.Crawl.ProfileFollowersLabel,

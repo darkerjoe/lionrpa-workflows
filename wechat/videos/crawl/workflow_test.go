@@ -121,6 +121,9 @@ func TestCrawlPublishedVideos(t *testing.T) {
 		output.Profile.Followers == nil || *output.Profile.Followers != 712 {
 		t.Fatalf("profile = %#v", output.Profile)
 	}
+	if output.Profile.AvatarURL != "https://example.test/avatar.jpg" {
+		t.Fatalf("profile avatar = %q", output.Profile.AvatarURL)
+	}
 	if output.SourceURL != server.URL+"/platform/post/list" || output.CapturedAt.IsZero() {
 		t.Fatalf("source/captured = %q / %v", output.SourceURL, output.CapturedAt)
 	}
@@ -209,6 +212,7 @@ func newMockListServer(t *testing.T) *httptest.Server {
 	mux.HandleFunc("/platform", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		fmt.Fprint(w, `<!doctype html><html><body>
+<div class="finder-info-container"><img class="avatar" src="https://example.test/avatar.jpg" alt="视频号头像"></div>
 <h2 class="finder-nickname">测试达人</h2>
 <span class="finder-uniq-id">sph_test</span>
 <div class="finder-content-info">

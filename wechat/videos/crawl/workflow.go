@@ -33,6 +33,7 @@ const (
 	defaultProfileNameSelector   = ".finder-nickname"
 	defaultProfileIDSelector     = ".finder-uniq-id"
 	defaultProfileMetricSelector = ".finder-info-num"
+	defaultProfileAvatarSelector = ".finder-info-container img.avatar"
 	defaultProfileVideoLabel     = "视频"
 	defaultProfileFollowersLabel = "关注者"
 	defaultShadowHost            = "wujie-app"
@@ -66,6 +67,7 @@ type Options struct {
 	ShadowHost            string
 	ProfileNameSelector   string
 	ProfileIDSelector     string
+	ProfileAvatarSelector string
 	ProfileMetricSelector string
 	ProfileVideoLabel     string
 	ProfileFollowersLabel string
@@ -104,6 +106,7 @@ func DefaultOptions() Options {
 		ShadowHost:            defaultShadowHost,
 		ProfileNameSelector:   defaultProfileNameSelector,
 		ProfileIDSelector:     defaultProfileIDSelector,
+		ProfileAvatarSelector: defaultProfileAvatarSelector,
 		ProfileMetricSelector: defaultProfileMetricSelector,
 		ProfileVideoLabel:     defaultProfileVideoLabel,
 		ProfileFollowersLabel: defaultProfileFollowersLabel,
@@ -154,6 +157,9 @@ func (o Options) withDefaults() Options {
 	}
 	if o.ProfileIDSelector == "" {
 		o.ProfileIDSelector = defaults.ProfileIDSelector
+	}
+	if o.ProfileAvatarSelector == "" {
+		o.ProfileAvatarSelector = defaults.ProfileAvatarSelector
 	}
 	if o.ProfileMetricSelector == "" {
 		o.ProfileMetricSelector = defaults.ProfileMetricSelector
@@ -239,7 +245,7 @@ func (o Options) validateRaw() error {
 
 func (o Options) validate() error {
 	if o.ChannelName == "" || o.ContentURL == "" || o.ContentListPath == "" || o.CommentListPath == "" || o.ShortLinkPath == "" || o.ProfileURL == "" || o.LoginURL == "" || o.ShadowHost == "" ||
-		o.ProfileNameSelector == "" || o.ProfileIDSelector == "" || o.ProfileMetricSelector == "" ||
+		o.ProfileNameSelector == "" || o.ProfileIDSelector == "" || o.ProfileAvatarSelector == "" || o.ProfileMetricSelector == "" ||
 		o.ProfileVideoLabel == "" || o.ProfileFollowersLabel == "" ||
 		o.ItemSelector == "" || o.TitleSelector == "" || o.PlatformIDAttribute == "" ||
 		o.StatusAttribute == "" || o.PublishedAtAttribute == "" || o.LinkSelector == "" ||
@@ -273,6 +279,7 @@ type CrawlWorkflow struct {
 	shadowHost            string
 	profileNameSelector   string
 	profileIDSelector     string
+	profileAvatarSelector string
 	profileMetricSelector string
 	profileVideoLabel     string
 	profileFollowersLabel string
@@ -329,6 +336,7 @@ func newCrawlWorkflow(opts Options) *CrawlWorkflow {
 		shadowHost:            opts.ShadowHost,
 		profileNameSelector:   opts.ProfileNameSelector,
 		profileIDSelector:     opts.ProfileIDSelector,
+		profileAvatarSelector: opts.ProfileAvatarSelector,
 		profileMetricSelector: opts.ProfileMetricSelector,
 		profileVideoLabel:     opts.ProfileVideoLabel,
 		profileFollowersLabel: opts.ProfileFollowersLabel,
@@ -358,11 +366,11 @@ func newCrawlWorkflow(opts Options) *CrawlWorkflow {
 func (w *CrawlWorkflow) Name() string { return "wechat.videos.crawl" }
 
 // Version returns the workflow version.
-func (w *CrawlWorkflow) Version() string { return "0.8.0" }
+func (w *CrawlWorkflow) Version() string { return "0.9.0" }
 
 // Description explains what the workflow does.
 func (w *CrawlWorkflow) Description() string {
-	return "读取已登录视频号助手的已发表视频列表（只读、有限条数）"
+	return "读取已登录视频号助手的创作者资料和已发表视频列表（只读、有限条数）"
 }
 
 // Maturity marks this workflow as experimental.
@@ -476,6 +484,7 @@ func (w *CrawlWorkflow) readProfile(ctx context.Context, page *platform.Page) (*
 		const nameEl = document.querySelector(%q);
 		if (!nameEl) return null;
 		const idEl = document.querySelector(%q);
+		const avatarEl = document.querySelector(%q);
 		const parseCount = (text) => {
 			const match = String(text || '').replace(/,/g, '').trim().match(/^(\d+(?:\.\d+)?)(万|亿)?\+?$/);
 			if (!match) return null;
@@ -493,10 +502,11 @@ func (w *CrawlWorkflow) readProfile(ctx context.Context, page *platform.Page) (*
 		return {
 			name: (nameEl.textContent || '').trim(),
 			finder_id: idEl ? (idEl.textContent || '').trim() : '',
+			avatar_url: avatarEl ? (avatarEl.currentSrc || avatarEl.src || '').trim() : '',
 			video_count: findCount(%q),
 			followers: findCount(%q)
 		};
-	})()`, w.profileNameSelector, w.profileIDSelector, w.profileMetricSelector, w.profileVideoLabel, w.profileFollowersLabel)
+	})()`, w.profileNameSelector, w.profileIDSelector, w.profileAvatarSelector, w.profileMetricSelector, w.profileVideoLabel, w.profileFollowersLabel)
 	deadline := time.Now().Add(w.uiTimeout)
 	for {
 		raw, err := page.Eval(ctx, script)

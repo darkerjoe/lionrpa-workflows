@@ -43,6 +43,7 @@
     "shadow_host": "wujie-app",
     "profile_name_selector": ".finder-nickname",
     "profile_id_selector": ".finder-uniq-id",
+    "profile_avatar_selector": ".finder-info-container img.avatar",
     "profile_metric_selector": ".finder-info-num",
     "profile_video_label": "视频",
     "profile_followers_label": "关注者",

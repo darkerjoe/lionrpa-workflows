@@ -11,7 +11,7 @@ func TestCreatorCrawlMetadata(t *testing.T) {
 	if wf.Name() != "wechat.creators.crawl" {
 		t.Fatalf("Name = %q", wf.Name())
 	}
-	if wf.Version() != "0.1.0" {
+	if wf.Version() != "0.2.0" {
 		t.Fatalf("Version = %q", wf.Version())
 	}
 	if wf.Description() == "" || !json.Valid(wf.InputSchema()) {

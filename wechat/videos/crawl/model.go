@@ -40,6 +40,7 @@ type Video struct {
 type Profile struct {
 	Name       string `json:"name"`
 	FinderID   string `json:"finder_id"`
+	AvatarURL  string `json:"avatar_url,omitempty"`
 	VideoCount *int   `json:"video_count,omitempty"`
 	Followers  *int   `json:"followers,omitempty"`
 }

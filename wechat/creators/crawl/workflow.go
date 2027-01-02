@@ -36,7 +36,7 @@ func New(inner *videoscrawl.CrawlWorkflow) *Workflow {
 func (w *Workflow) Name() string { return "wechat.creators.crawl" }
 
 // Version returns the workflow version.
-func (w *Workflow) Version() string { return "0.1.0" }
+func (w *Workflow) Version() string { return "0.2.0" }
 
 // Description explains what the workflow does.
 func (w *Workflow) Description() string {

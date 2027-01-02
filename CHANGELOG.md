@@ -1,5 +1,13 @@
 # 变更记录
 
+## 0.43.0 - 2027-01-02
+
+- 升级到 core `v0.24.1`；
+- `wechat.videos.crawl` 升级到 0.9.0，读取视频号资料头像 `avatar_url`；
+- `wechat.creators.crawl` 升级到 0.2.0，输出同样的资料头像；
+- core 将头像同步到 `wechat.creator.avatar_url` 和 `wechat.video.author.avatar_url`；
+- 头像 selector 配置为 `profile_avatar_selector`，默认 `.finder-info-container img.avatar`。
+
 ## 0.42.0 - 2027-01-02
 
 - 升级到 core `v0.24.0`；
