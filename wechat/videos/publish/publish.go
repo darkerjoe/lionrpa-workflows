@@ -15,6 +15,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -62,6 +64,15 @@ func (w *PublishWorkflow) uploadVideo(ctx context.Context, page *platform.Page, 
 	if err := shadow.Upload(ctx, w.videoInput, []string{video}); err != nil {
 		return nil, err
 	}
+	// The browser's file-input API sets a path on the hidden input, but the
+	// current platform's Ant Upload inside a shadow root does not process that
+	// change event. If the upload area is still present, inject the same file
+	// through a DataTransfer-backed File so the page's own handler runs.
+	if !w.videoUploadStarted(ctx, shadow, 2*time.Second) {
+		if err := w.injectVideoFile(ctx, shadow, video); err != nil {
+			return nil, err
+		}
+	}
 	// Do not wait for the publish button here: the platform may keep it disabled
 	// until the title/description are filled. Check for a verification modal,
 	// then continue with cover/metadata before waiting for the enabled button.
@@ -70,6 +81,71 @@ func (w *PublishWorkflow) uploadVideo(ctx context.Context, page *platform.Page, 
 		return nil, err
 	}
 	return verification, nil
+}
+
+func (w *PublishWorkflow) videoUploadStarted(ctx context.Context, shadow *platform.Region, wait time.Duration) bool {
+	deadline := time.Now().Add(wait)
+	for {
+		raw, err := shadow.Eval(ctx, `(() => {
+			const visible = (el) => {
+				const rect = el.getBoundingClientRect();
+				return rect.width > 0 && rect.height > 0;
+			};
+			return ![...this.querySelectorAll('.ant-upload')].some(visible);
+		})()`)
+		if err == nil {
+			if started, ok := raw.(bool); ok && started {
+				return true
+			}
+		}
+		if time.Now().After(deadline) {
+			return false
+		}
+		select {
+		case <-ctx.Done():
+			return false
+		case <-time.After(w.pollInterval):
+		}
+	}
+}
+
+const maxInlineUploadBytes = 64 << 20
+
+func (w *PublishWorkflow) injectVideoFile(ctx context.Context, shadow *platform.Region, path string) error {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return fmt.Errorf("read video for upload: %w", err)
+	}
+	if len(data) > maxInlineUploadBytes {
+		return fmt.Errorf("video is too large for shadow file-input fallback: %d bytes", len(data))
+	}
+	encoded := base64.StdEncoding.EncodeToString(data)
+	name, _ := json.Marshal(filepath.Base(path))
+	raw, err := shadow.Eval(ctx, `(() => {
+		const input = this.querySelector('input[type=file][accept*="video"]');
+		if (!input) return false;
+		const binary = atob(`+jsonString(encoded)+`);
+		const bytes = new Uint8Array(binary.length);
+		for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+		const transfer = new DataTransfer();
+		transfer.items.add(new File([bytes], `+string(name)+`, {type: 'video/mp4'}));
+		input.files = transfer.files;
+		input.dispatchEvent(new Event('input', {bubbles: true}));
+		input.dispatchEvent(new Event('change', {bubbles: true}));
+		return true;
+	})()`)
+	if err != nil {
+		return fmt.Errorf("inject video file: %w", err)
+	}
+	if started, ok := raw.(bool); !ok || !started {
+		return errors.New("video file input was not found for shadow fallback")
+	}
+	return nil
+}
+
+func jsonString(value string) string {
+	encoded, _ := json.Marshal(value)
+	return string(encoded)
 }
 
 func (w *PublishWorkflow) waitForPublishReady(ctx context.Context, page *platform.Page) (*human.Request, error) {

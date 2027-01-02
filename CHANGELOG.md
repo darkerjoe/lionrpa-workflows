@@ -1,5 +1,12 @@
 # 变更记录
 
+## 0.47.2 - 2027-01-03
+
+- `wechat.videos.publish` 升级到 0.7.3；
+- 发现 shadow root 内 Ant Upload 不处理浏览器 `SetFiles` 的变更事件；上传区域仍在时使用 DataTransfer + File 注入作为回退；
+- 回退上限 64MB，超出返回明确错误；
+- 真实页面手工验证：DataTransfer 注入后视频预览出现、上传区域消失；RPA 登录会话在重启后仍可能快速失效，需要单独修复登录持久化。
+
 ## 0.47.1 - 2027-01-03
 
 - `wechat.videos.publish` 升级到 0.7.2；

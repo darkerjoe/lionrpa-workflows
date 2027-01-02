@@ -347,7 +347,7 @@ func newPublishWorkflow(opts Options) *PublishWorkflow {
 func (w *PublishWorkflow) Name() string { return "wechat.videos.publish" }
 
 // Version returns the workflow version.
-func (w *PublishWorkflow) Version() string { return "0.7.2" }
+func (w *PublishWorkflow) Version() string { return "0.7.3" }
 
 // Description explains what the workflow does.
 func (w *PublishWorkflow) Description() string {
