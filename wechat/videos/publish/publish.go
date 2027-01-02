@@ -102,40 +102,56 @@ func (w *PublishWorkflow) verificationRequest(
 	page *platform.Page,
 	shadow *platform.Region,
 ) (*human.Request, error) {
-	raw, err := shadow.Eval(ctx, `(() => {
-		const visible = (el) => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
-		const dialog = this.querySelector('.common-dialog.mobile-guide-qr-code');
-		if (!dialog || !visible(dialog)) return '';
-		const image = [...dialog.querySelectorAll('img')].find(
-			(el) => (el.src || '').startsWith('data:image/png;base64,')
-		);
-		return image ? image.src : ' ';
-	})()`)
-	if err != nil {
-		return nil, err
-	}
-	source, ok := raw.(string)
-	if !ok || source == "" {
-		return nil, nil
-	}
-	data := verificationRequestData{URL: page.URL(ctx)}
-	if marker := strings.Index(source, ","); marker >= 0 && strings.HasPrefix(source, "data:image/") {
-		base64Data := source[marker+1:]
-		if _, decodeErr := base64.StdEncoding.DecodeString(base64Data); decodeErr != nil {
-			return nil, fmt.Errorf("decode verification QR: %w", decodeErr)
+	deadline := time.Now().Add(w.uiTimeout)
+	for {
+		raw, err := shadow.Eval(ctx, `(() => {
+			const visible = (el) => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
+			const dialog = this.querySelector('.common-dialog.mobile-guide-qr-code');
+			if (!dialog || !visible(dialog)) return '';
+			const image = [...dialog.querySelectorAll('img')].find(
+				(el) => (el.src || '').startsWith('data:image/png;base64,')
+			);
+			return image ? image.src : ' ';
+		})()`)
+		if err != nil {
+			return nil, err
 		}
-		data.ImageBase64 = base64Data
-		data.MediaType = "image/png"
+		source, ok := raw.(string)
+		if !ok || source == "" {
+			return nil, nil
+		}
+		data := verificationRequestData{URL: page.URL(ctx)}
+		if marker := strings.Index(source, ","); marker >= 0 && strings.HasPrefix(source, "data:image/") {
+			base64Data := source[marker+1:]
+			if _, decodeErr := base64.StdEncoding.DecodeString(base64Data); decodeErr != nil {
+				return nil, fmt.Errorf("decode verification QR: %w", decodeErr)
+			}
+			data.ImageBase64 = base64Data
+			data.MediaType = "image/png"
+		} else if time.Now().Before(deadline) {
+			select {
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			case <-time.After(w.pollInterval):
+				continue
+			}
+		}
+		if data.ImageBase64 == "" {
+			if screenshot, shotErr := page.Screenshot(ctx); shotErr == nil && len(screenshot) > 0 {
+				data.ImageBase64 = base64.StdEncoding.EncodeToString(screenshot)
+				data.MediaType = "image/png"
+			}
+		}
+		encoded, err := json.Marshal(data)
+		if err != nil {
+			return nil, err
+		}
+		return &human.Request{
+			Kind:   human.KindQRCode,
+			Prompt: verificationPrompt,
+			Data:   encoded,
+		}, nil
 	}
-	encoded, err := json.Marshal(data)
-	if err != nil {
-		return nil, err
-	}
-	return &human.Request{
-		Kind:   human.KindQRCode,
-		Prompt: verificationPrompt,
-		Data:   encoded,
-	}, nil
 }
 
 func (w *PublishWorkflow) uploadCover(ctx context.Context, page *platform.Page, cover string) error {

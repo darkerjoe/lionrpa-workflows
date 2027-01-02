@@ -123,6 +123,7 @@ type taskView struct {
 	MaxAttempts int             `json:"max_attempts"`
 	RunAfter    time.Time       `json:"run_after,omitempty"`
 	Output      json.RawMessage `json:"output,omitempty"`
+	Human       json.RawMessage `json:"human,omitempty"`
 	Error       string          `json:"error,omitempty"`
 	CreatedAt   time.Time       `json:"created_at"`
 	UpdatedAt   time.Time       `json:"updated_at"`
@@ -840,6 +841,7 @@ func toTaskView(item task.Task) taskView {
 		MaxAttempts: item.MaxAttempts,
 		RunAfter:    item.RunAfter,
 		Output:      item.Output,
+		Human:       item.Human,
 		Error:       item.Error,
 		CreatedAt:   item.CreatedAt,
 		UpdatedAt:   item.UpdatedAt,

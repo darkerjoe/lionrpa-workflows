@@ -163,11 +163,18 @@ func TestAccountAPITaskEnqueueListGet(t *testing.T) {
 		t.Fatalf("task Get: %v", err)
 	}
 	item.Status = coretask.StatusNeedsHuman
+	item.Human = json.RawMessage(`{"kind":"qrcode","prompt":"scan"}`)
 	if _, err := taskStore.Update(context.Background(), item); err != nil {
 		t.Fatalf("task needs_human: %v", err)
 	}
+	if got := doJSON(t, client, http.MethodGet, handlerServer.URL+"/tasks/"+taskID, ""); got["human"] == nil {
+		t.Fatalf("needs_human task did not expose human request: %#v", got)
+	}
 	_ = taskStore.Close()
 	resumed := doJSON(t, client, http.MethodPost, handlerServer.URL+"/tasks/"+taskID+"/resume", "")
+	if resumed["human"] != nil {
+		t.Fatalf("resumed task kept human request: %#v", resumed)
+	}
 	if resumed["status"] != "pending" || resumed["attempts"] != float64(0) {
 		t.Fatalf("resumed = %#v", resumed)
 	}
