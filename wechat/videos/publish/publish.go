@@ -62,6 +62,18 @@ func (w *PublishWorkflow) uploadVideo(ctx context.Context, page *platform.Page, 
 	if err := shadow.Upload(ctx, w.videoInput, []string{video}); err != nil {
 		return nil, err
 	}
+	// Do not wait for the publish button here: the platform may keep it disabled
+	// until the title/description are filled. Check for a verification modal,
+	// then continue with cover/metadata before waiting for the enabled button.
+	verification, err := w.verificationRequest(ctx, page, shadow)
+	if err != nil {
+		return nil, err
+	}
+	return verification, nil
+}
+
+func (w *PublishWorkflow) waitForPublishReady(ctx context.Context, page *platform.Page) (*human.Request, error) {
+	shadow := page.Shadow(w.shadowHost)
 	deadline := time.Now().Add(w.uploadTimeout)
 	for {
 		if err := ctx.Err(); err != nil {
@@ -79,7 +91,21 @@ func (w *PublishWorkflow) uploadVideo(ctx context.Context, page *platform.Page, 
 			return nil, nil
 		}
 		if time.Now().After(deadline) {
-			return nil, fmt.Errorf("timed out after %s", w.uploadTimeout)
+			state, _ := shadow.Eval(ctx, `(() => {
+				const visible = (el) => {
+					const rect = el.getBoundingClientRect();
+					return rect.width > 0 && rect.height > 0;
+				};
+				return JSON.stringify({
+					url: location.href,
+					text: (this.innerText || '').trim().slice(0, 600),
+					buttons: [...this.querySelectorAll('button,[role=button]')]
+						.filter(visible)
+						.map((el) => ({text: (el.innerText || '').trim().slice(0, 40), disabled: !!el.disabled, cls: String(el.className || '').slice(0, 80)}))
+						.slice(0, 20)
+				});
+			})()`)
+			return nil, fmt.Errorf("timed out after %s: %v", w.uploadTimeout, state)
 		}
 		select {
 		case <-ctx.Done():
@@ -105,9 +131,13 @@ func (w *PublishWorkflow) verificationRequest(
 	deadline := time.Now().Add(w.uiTimeout)
 	for {
 		raw, err := shadow.Eval(ctx, `(() => {
-			const visible = (el) => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
-			const dialog = this.querySelector('.common-dialog.mobile-guide-qr-code');
-			if (!dialog || !visible(dialog)) return '';
+			const visible = (el) => {
+				const rect = el.getBoundingClientRect();
+				return rect.width > 0 && rect.height > 0;
+			};
+			const dialog = [...this.querySelectorAll('.common-dialog.mobile-guide-qr-code')]
+				.find((el) => visible(el));
+			if (!dialog) return '';
 			const image = [...dialog.querySelectorAll('img')].find(
 				(el) => (el.src || '').startsWith('data:image/png;base64,')
 			);
