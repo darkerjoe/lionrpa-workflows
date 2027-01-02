@@ -70,22 +70,22 @@ type Options struct {
 
 // Server serves the account HTTP API.
 type Server struct {
-	runtime     coreconfig.File
-	wechat      config.File
-	store       *account.FileStore
-	tasks       *task.FileStore
-	locker      account.Locker
-	credentials map[[32]byte]string
+	runtime        coreconfig.File
+	wechat         config.File
+	store          *account.FileStore
+	tasks          *task.FileStore
+	locker         account.Locker
+	credentials    map[[32]byte]string
 	limiter        *rateLimiter
 	audit          *auditLog
 	trustedProxies netutil.TrustedProxies
 	logger         *slog.Logger
-	ctx         context.Context
-	cancel      context.CancelFunc
-	wg          sync.WaitGroup
-	mu          sync.Mutex
-	closed      bool
-	sessions    map[string]*loginSession
+	ctx            context.Context
+	cancel         context.CancelFunc
+	wg             sync.WaitGroup
+	mu             sync.Mutex
+	closed         bool
+	sessions       map[string]*loginSession
 }
 
 type loginSession struct {
@@ -214,19 +214,19 @@ func New(opts Options) (*Server, error) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	return &Server{
-		runtime:     opts.Runtime,
-		wechat:      opts.WeChat,
-		store:       store,
-		tasks:       taskStore,
-		locker:      locker,
-		credentials: credentialHashes,
+		runtime:        opts.Runtime,
+		wechat:         opts.WeChat,
+		store:          store,
+		tasks:          taskStore,
+		locker:         locker,
+		credentials:    credentialHashes,
 		limiter:        newRateLimiter(opts.Runtime.API.RateLimitPerMinute),
 		audit:          audit,
 		trustedProxies: trustedProxies,
 		logger:         opts.Logger,
-		ctx:         ctx,
-		cancel:      cancel,
-		sessions:    make(map[string]*loginSession),
+		ctx:            ctx,
+		cancel:         cancel,
+		sessions:       make(map[string]*loginSession),
 	}, nil
 }
 
@@ -594,6 +594,20 @@ func (s *Server) handleStartLogin(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	var loginRequest struct {
+		VideoAccountName string `json:"video_account_name"`
+	}
+	body, err := io.ReadAll(io.LimitReader(r.Body, 1<<20))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	if strings.TrimSpace(string(body)) != "" {
+		if err := json.Unmarshal(body, &loginRequest); err != nil {
+			writeError(w, http.StatusBadRequest, "invalid request body")
+			return
+		}
+	}
 	if item.Status == account.StatusDisabled {
 		writeError(w, http.StatusConflict, "account is disabled")
 		return
@@ -631,7 +645,7 @@ func (s *Server) handleStartLogin(w http.ResponseWriter, r *http.Request) {
 	s.mu.Unlock()
 	go func() {
 		defer s.wg.Done()
-		if err := s.runLogin(session, item); err != nil {
+		if err := s.runLogin(session, item, strings.TrimSpace(loginRequest.VideoAccountName)); err != nil {
 			s.finishSession(sessionID, sessionFailed, err.Error())
 			return
 		}
@@ -670,7 +684,7 @@ func (s *Server) handleLoginSession(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, view)
 }
 
-func (s *Server) runLogin(session *loginSession, item account.Account) error {
+func (s *Server) runLogin(session *loginSession, item account.Account, videoAccountName string) error {
 	manager, err := browser.NewManager(browser.ManagerOptions{
 		ExecutablePath:      s.runtime.Browser.ExecutablePath,
 		AutoDownloadBrowser: s.runtime.Browser.AutoDownloadBrowser,
@@ -718,7 +732,11 @@ func (s *Server) runLogin(session *loginSession, item account.Account) error {
 	if err != nil {
 		return err
 	}
-	input, err := json.Marshal(map[string]string{"account_id": item.ID})
+	inputValues := map[string]string{"account_id": item.ID}
+	if strings.TrimSpace(videoAccountName) != "" {
+		inputValues["video_account_name"] = strings.TrimSpace(videoAccountName)
+	}
+	input, err := json.Marshal(inputValues)
 	if err != nil {
 		return err
 	}

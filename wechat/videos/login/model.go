@@ -16,7 +16,8 @@ import (
 
 // Input is the JSON input accepted by the 视频号 login-check workflow.
 type Input struct {
-	AccountID string `json:"account_id"`
+	AccountID        string `json:"account_id"`
+	VideoAccountName string `json:"video_account_name,omitempty"`
 }
 
 // Output is the login-check result. It does not modify platform content.
@@ -32,6 +33,7 @@ var inputSchema = json.RawMessage(`{
   "additionalProperties": false,
   "required": ["account_id"],
   "properties": {
-    "account_id": {"type": "string", "minLength": 1, "description": "Execution account ID from RPA account registry"}
+    "account_id": {"type": "string", "minLength": 1, "description": "Execution account ID from RPA account registry"},
+    "video_account_name": {"type": "string", "description": "Optional target video account display name when the login page shows an account chooser"}
   }
 }`)

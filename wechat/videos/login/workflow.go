@@ -179,7 +179,7 @@ func newLoginWorkflow(opts Options) *LoginWorkflow {
 func (w *LoginWorkflow) Name() string { return "wechat.videos.login" }
 
 // Version returns the workflow version.
-func (w *LoginWorkflow) Version() string { return "0.2.0" }
+func (w *LoginWorkflow) Version() string { return "0.3.0" }
 
 // Description explains what the workflow does.
 func (w *LoginWorkflow) Description() string {
@@ -225,6 +225,18 @@ func (w *LoginWorkflow) Run(
 	defer func() { _ = session.Close() }()
 
 	page := platform.NewPage(session)
+	if targetName := strings.TrimSpace(input.VideoAccountName); targetName != "" {
+		if err := page.Navigate(ctx, w.loginURL); err != nil {
+			return failed(fmt.Errorf("open video account chooser: %w", err))
+		}
+		selection, selectErr := platform.SelectVideoAccount(ctx, page, targetName, w.uiTimeout, w.pollInterval)
+		if selectErr != nil {
+			return failed(fmt.Errorf("select video account %q: %w", targetName, selectErr))
+		}
+		if selection.Chooser && !selection.Selected {
+			return failed(fmt.Errorf("video account %q was not found on the login page", targetName))
+		}
+	}
 	pending, err := platform.EnsureLoggedIn(ctx, env, page, platform.LoginOptions{
 		HomeURL:           w.homeURL,
 		LoginURL:          w.loginURL,

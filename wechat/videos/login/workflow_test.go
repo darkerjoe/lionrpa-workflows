@@ -101,6 +101,30 @@ func TestLoginCheckSucceedsForLoggedInAccount(t *testing.T) {
 	}
 }
 
+func TestLoginSelectsVideoAccount(t *testing.T) {
+	chrome := testChromePath(t)
+	server := newAccountChooserLoginServer(t)
+	wf := New()
+	wf.homeURL = server.URL + "/platform"
+	wf.loginURL = server.URL + "/login.html"
+	wf.uiTimeout = 2 * time.Second
+
+	eng, accountID := newTestEngine(t, wf, chrome)
+	input, err := json.Marshal(Input{AccountID: accountID, VideoAccountName: "测试达人"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	result, err := eng.Run(ctx, wf.Name(), input)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if result.Status != rpaflow.StatusSucceeded {
+		t.Fatalf("status = %q output=%s", result.Status, result.Output)
+	}
+}
+
 func TestLoginNeedsHumanWhenLoggedOut(t *testing.T) {
 	chrome := testChromePath(t)
 	server := newLoggedOutLoginServer(t)
@@ -197,6 +221,33 @@ customElements.define('wujie-app', class extends HTMLElement {
 	mux.HandleFunc("/login.html", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		fmt.Fprint(w, `<!doctype html><html><body><h1>登录</h1></body></html>`)
+	})
+	server := httptest.NewServer(mux)
+	t.Cleanup(server.Close)
+	return server
+}
+
+func newAccountChooserLoginServer(t *testing.T) *httptest.Server {
+	t.Helper()
+	mux := http.NewServeMux()
+	mux.HandleFunc("/platform", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		fmt.Fprint(w, `<!doctype html><html><body>
+<wujie-app></wujie-app>
+<script>
+customElements.define('wujie-app', class extends HTMLElement {
+  connectedCallback() {
+    const root = this.attachShadow({mode: 'open'});
+    root.innerHTML = '<button>发表视频</button>';
+  }
+});
+</script></body></html>`)
+	})
+	mux.HandleFunc("/login.html", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		fmt.Fprint(w, `<!doctype html><html><body><h1>选择视频号登录</h1>
+<button id="account" onclick="window.location='/platform'">测试达人</button>
+</body></html>`)
 	})
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)

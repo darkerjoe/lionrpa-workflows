@@ -1,5 +1,13 @@
 # 变更记录
 
+## 0.44.0 - 2027-01-02
+
+- `wechat.videos.login` 升级到 0.3.0，新增可选输入 `video_account_name`；
+- 微信已登录且登录页出现“选择视频号登录”时，按显示名称选择目标视频号；
+- 账号/任务 API 的 `POST /accounts/{id}/login` 接受可选 `video_account_name` 并传递给登录 workflow；
+- dayushijie 角色映射 store 支持保存 `video_account_name`；
+- 现有二维码登录流程保留。
+
 ## 0.43.0 - 2027-01-02
 
 - 升级到 core `v0.24.1`；

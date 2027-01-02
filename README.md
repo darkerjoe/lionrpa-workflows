@@ -27,7 +27,8 @@ xiaohongshu/     小红书平台 module
 ```text
 wechat/videos/publish          已实现（从 wechat-channels.publish 迁移）
 wechat/videos/crawl            已实现（只读首版，真实页面选择器待验证）
-wechat/videos/login            已实现（只读登录检查，可配合 Account Keeper）
+wechat/videos/login            已实现（只读登录检查；支持按名称选择视频号账号）
+wechat/creators/crawl          已实现（视频号资料与头像采集）
 wechat/leaders/crawl           已实现（团长近30天数据中心）
 wechat/leader_products/crawl   已实现（团长商品·商家供货）
 wechat/merchants/crawl         已实现（商家资料与商品数）

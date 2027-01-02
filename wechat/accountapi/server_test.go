@@ -266,6 +266,84 @@ customElements.define('wujie-app', class extends HTMLElement {
 	}
 }
 
+func TestAccountAPILoginVideoAccountSelection(t *testing.T) {
+	chrome := findChrome()
+	if chrome == "" {
+		t.Skip("Chrome/Chromium not installed; set LIONGO_BROWSER_PATH to run API login test")
+	}
+	mockLogin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		switch r.URL.Path {
+		case "/platform":
+			fmt.Fprint(w, `<!doctype html><html><body>
+<wujie-app></wujie-app>
+<script>
+customElements.define('wujie-app', class extends HTMLElement {
+  connectedCallback() {
+    const root = this.attachShadow({mode: 'open'});
+    root.innerHTML = '<button>发表视频</button>';
+  }
+});
+</script></body></html>`)
+		case "/login.html":
+			fmt.Fprint(w, `<!doctype html><html><body><h1>选择视频号登录</h1>
+<button onclick="window.location='/platform'">测试达人</button></body></html>`)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer mockLogin.Close()
+
+	wfCfg := config.Default()
+	wfCfg.Login.HomeURL = mockLogin.URL + "/platform"
+	wfCfg.Login.LoginURL = mockLogin.URL + "/login.html"
+	_, handler := newTestServer(t, &wfCfg)
+
+	api := httptest.NewServer(handler)
+	defer api.Close()
+	httpClient := api.Client()
+
+	created := doJSON(t, httpClient, http.MethodPost, api.URL+"/accounts", `{"label":"api-login-select"}`)
+	accountID, _ := created["id"].(string)
+	if accountID == "" {
+		t.Fatalf("created = %#v", created)
+	}
+	loginResponse := doJSON(t, httpClient, http.MethodPost, api.URL+"/accounts/"+accountID+"/login",
+		`{"video_account_name":"测试达人"}`)
+	sessionID, _ := loginResponse["session_id"].(string)
+	if sessionID == "" {
+		t.Fatalf("login start = %#v", loginResponse)
+	}
+	deadline := time.Now().Add(30 * time.Second)
+	for {
+		request, _ := http.NewRequest(http.MethodGet, api.URL+"/accounts/"+accountID+"/login/"+sessionID, nil)
+		request.Header.Set("Authorization", "Bearer test-token")
+		resp, err := httpClient.Do(request)
+		if err != nil {
+			t.Fatalf("poll login: %v", err)
+		}
+		raw, _ := io.ReadAll(resp.Body)
+		_ = resp.Body.Close()
+		var state struct {
+			State string `json:"state"`
+			Error string `json:"error"`
+		}
+		if err := json.Unmarshal(raw, &state); err != nil {
+			t.Fatalf("poll body %s: %v", raw, err)
+		}
+		if state.State == "succeeded" {
+			break
+		}
+		if state.State == "failed" {
+			t.Fatalf("login failed: %s", state.Error)
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("login timed out: %s", raw)
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+}
+
 func TestAccountAPIBusinessAccountEndpointsValidation(t *testing.T) {
 	_, handler := newTestServer(t, nil)
 	api := httptest.NewServer(handler)
