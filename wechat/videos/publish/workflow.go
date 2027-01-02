@@ -347,7 +347,7 @@ func newPublishWorkflow(opts Options) *PublishWorkflow {
 func (w *PublishWorkflow) Name() string { return "wechat.videos.publish" }
 
 // Version returns the workflow version.
-func (w *PublishWorkflow) Version() string { return "0.6.0" }
+func (w *PublishWorkflow) Version() string { return "0.7.0" }
 
 // Description explains what the workflow does.
 func (w *PublishWorkflow) Description() string {
@@ -402,8 +402,10 @@ func (w *PublishWorkflow) Run(
 	if err := w.openCreatePage(ctx, page); err != nil {
 		return failed(err)
 	}
-	if err := w.uploadVideo(ctx, page, input.Video); err != nil {
+	if verification, err := w.uploadVideo(ctx, page, input.Video); err != nil {
 		return failed(err)
+	} else if verification != nil {
+		return rpaflow.Result{Status: rpaflow.StatusNeedsHuman, Human: verification}, nil
 	}
 	if input.Cover != "" {
 		if err := w.uploadCover(ctx, page, input.Cover); err != nil {

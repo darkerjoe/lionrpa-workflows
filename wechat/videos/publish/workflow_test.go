@@ -189,6 +189,40 @@ func TestPublishWorkflowDryRun(t *testing.T) {
 	}
 }
 
+func TestPublishWorkflowNeedsHumanForRealNameVerification(t *testing.T) {
+	chrome := testChromePath(t)
+	server := newVerificationMockServer(t)
+	wf := New()
+	wf.homeURL = server.URL + "/platform"
+	wf.loginURL = server.URL + "/login.html"
+	wf.uiTimeout = 10 * time.Second
+	wf.uploadTimeout = 2 * time.Second
+	wf.pollInterval = 50 * time.Millisecond
+	video := writeTempFile(t, "video.mp4", "video")
+
+	eng, accountID := newTestEngine(t, wf, chrome)
+	input, err := json.Marshal(Input{AccountID: accountID, Video: video, Title: "verify", DryRun: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	result, err := eng.Run(ctx, wf.Name(), input)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if result.Status != rpaflow.StatusNeedsHuman || result.Human == nil || result.Human.Kind != human.KindQRCode {
+		t.Fatalf("result = %+v", result)
+	}
+	var data verificationRequestData
+	if err := json.Unmarshal(result.Human.Data, &data); err != nil {
+		t.Fatalf("human data: %v", err)
+	}
+	if data.ImageBase64 == "" {
+		t.Fatalf("human QR data = %+v", data)
+	}
+}
+
 func TestPublishWorkflowNeedsHumanForLogin(t *testing.T) {
 	chrome := testChromePath(t)
 	server := newLoggedOutServer(t)
@@ -354,6 +388,54 @@ customElements.define('wujie-app', class extends HTMLElement {
   connectedCallback() {
     const root = this.attachShadow({mode: 'open'});
     root.innerHTML = '<article data-video-item data-video-id="video-published-1" data-status="published"><a href="/platform/post/detail/video-published-1"><h3 data-video-title>深更半夜发个包</h3></a></article>';
+  }
+});
+</script></body></html>`)
+	})
+	mux.HandleFunc("/login.html", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		fmt.Fprint(w, `<!doctype html><html><body><h1>登录</h1></body></html>`)
+	})
+	server := httptest.NewServer(mux)
+	t.Cleanup(server.Close)
+	return server
+}
+
+func newVerificationMockServer(t *testing.T) *httptest.Server {
+	t.Helper()
+	mux := http.NewServeMux()
+	mux.HandleFunc("/platform", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		fmt.Fprint(w, `<!doctype html><html><body>
+<wujie-app></wujie-app>
+<script>
+customElements.define('wujie-app', class extends HTMLElement {
+  connectedCallback() {
+    const root = this.attachShadow({mode: 'open'});
+    root.innerHTML = '<button id="create">发表视频</button>';
+    root.getElementById('create').addEventListener('click', function () {
+      location.href = '/platform/post/create';
+    });
+  }
+});
+</script></body></html>`)
+	})
+	mux.HandleFunc("/platform/post/create", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		fmt.Fprint(w, `<!doctype html><html><body>
+<wujie-app></wujie-app>
+<script>
+customElements.define('wujie-app', class extends HTMLElement {
+  connectedCallback() {
+    const root = this.attachShadow({mode: 'open'});
+    root.innerHTML =
+      '<input id="video" type="file" accept="video/mp4,video/*" style="display:none">' +
+      '<input id="title" placeholder="填写短标题有机会获得更多流量">' +
+      '<div id="desc" class="input-editor" contenteditable="true"></div>' +
+      '<button id="publish" class="weui-desktop-btn weui-desktop-btn_primary weui-desktop-btn_disabled">发表</button>' +
+      '<div class="common-dialog mobile-guide-qr-code" style="display:block">' +
+      '<img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=">' +
+      '</div>';
   }
 });
 </script></body></html>`)

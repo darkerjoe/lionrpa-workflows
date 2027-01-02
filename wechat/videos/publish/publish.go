@@ -11,12 +11,15 @@ package publish
 
 import (
 	"context"
+	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
 	"time"
 
 	"github.com/darkerjoe/lionrpa-workflows/wechat/internal/platform"
+	"github.com/darkerjoe/lionrpa/human"
 )
 
 func (w *PublishWorkflow) openCreatePage(ctx context.Context, page *platform.Page) error {
@@ -54,18 +57,85 @@ func (w *PublishWorkflow) openCreatePage(ctx context.Context, page *platform.Pag
 	})
 }
 
-func (w *PublishWorkflow) uploadVideo(ctx context.Context, page *platform.Page, video string) error {
+func (w *PublishWorkflow) uploadVideo(ctx context.Context, page *platform.Page, video string) (*human.Request, error) {
 	shadow := page.Shadow(w.shadowHost)
 	if err := shadow.Upload(ctx, w.videoInput, []string{video}); err != nil {
-		return err
+		return nil, err
 	}
-	return w.waitFor(ctx, w.uploadTimeout, func() (bool, error) {
-		ready, err := visibleButtonReady(ctx, shadow, w.buttonSelector, w.publishButtonText)
-		if err != nil {
-			return false, nil
+	deadline := time.Now().Add(w.uploadTimeout)
+	for {
+		if err := ctx.Err(); err != nil {
+			return nil, err
 		}
-		return ready, nil
-	})
+		verification, err := w.verificationRequest(ctx, page, shadow)
+		if err != nil {
+			return nil, err
+		}
+		if verification != nil {
+			return verification, nil
+		}
+		ready, err := visibleButtonReady(ctx, shadow, w.buttonSelector, w.publishButtonText)
+		if err == nil && ready {
+			return nil, nil
+		}
+		if time.Now().After(deadline) {
+			return nil, fmt.Errorf("timed out after %s", w.uploadTimeout)
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(w.pollInterval):
+		}
+	}
+}
+
+type verificationRequestData struct {
+	URL         string `json:"url"`
+	ImageBase64 string `json:"image_base64,omitempty"`
+	MediaType   string `json:"media_type,omitempty"`
+}
+
+const verificationPrompt = "请在手机微信中由管理员扫码完成实名验证，验证后重新执行发布任务。"
+
+func (w *PublishWorkflow) verificationRequest(
+	ctx context.Context,
+	page *platform.Page,
+	shadow *platform.Region,
+) (*human.Request, error) {
+	raw, err := shadow.Eval(ctx, `(() => {
+		const visible = (el) => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
+		const dialog = this.querySelector('.common-dialog.mobile-guide-qr-code');
+		if (!dialog || !visible(dialog)) return '';
+		const image = [...dialog.querySelectorAll('img')].find(
+			(el) => (el.src || '').startsWith('data:image/png;base64,')
+		);
+		return image ? image.src : ' ';
+	})()`)
+	if err != nil {
+		return nil, err
+	}
+	source, ok := raw.(string)
+	if !ok || source == "" {
+		return nil, nil
+	}
+	data := verificationRequestData{URL: page.URL(ctx)}
+	if marker := strings.Index(source, ","); marker >= 0 && strings.HasPrefix(source, "data:image/") {
+		base64Data := source[marker+1:]
+		if _, decodeErr := base64.StdEncoding.DecodeString(base64Data); decodeErr != nil {
+			return nil, fmt.Errorf("decode verification QR: %w", decodeErr)
+		}
+		data.ImageBase64 = base64Data
+		data.MediaType = "image/png"
+	}
+	encoded, err := json.Marshal(data)
+	if err != nil {
+		return nil, err
+	}
+	return &human.Request{
+		Kind:   human.KindQRCode,
+		Prompt: verificationPrompt,
+		Data:   encoded,
+	}, nil
 }
 
 func (w *PublishWorkflow) uploadCover(ctx context.Context, page *platform.Page, cover string) error {
